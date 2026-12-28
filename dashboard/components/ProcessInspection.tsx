@@ -42,12 +42,11 @@ function ProcessPanel({ info, specs, checkedAt }: PanelProps) {
   return (
     <article className="rounded-xl border border-line bg-panel px-6 py-5">
       <header className="flex flex-wrap items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/15 text-lg font-bold text-accent">{info.process}</span>
         <div>
           <h3 className="text-xl font-bold">공정 {info.process}. {info.name}</h3>
           <p className="text-sm text-muted">
             고른 불량{" "}
-            <span className="inline-block rounded-full border border-warn/40 bg-warn/10 px-2 py-0.5 text-xs font-bold text-warn">{info.defect}</span>
+            <span className="font-bold text-foreground">{info.defect}</span>
           </p>
         </div>
       </header>
@@ -59,11 +58,11 @@ function ProcessPanel({ info, specs, checkedAt }: PanelProps) {
           <span className="text-muted">참고한 자료</span>
           {info.sources.map((s) =>
             s.href ? (
-              <a key={s.label} href={s.href} target="_blank" rel="noreferrer" className="rounded-full border border-line bg-background px-3 py-1 text-accent hover:border-accent">
-                {s.label} ↗
+              <a key={s.label} href={s.href} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-4">
+                {s.label}
               </a>
             ) : (
-              <span key={s.label} className="rounded-full border border-line bg-background px-3 py-1 text-muted">{s.label}</span>
+              <span key={s.label} className="text-muted">{s.label}</span>
             ),
           )}
         </div>
@@ -88,7 +87,7 @@ function ProcessPanel({ info, specs, checkedAt }: PanelProps) {
         </div>
 
         <div className="rounded-lg border border-line bg-background p-4">
-          <h5 className="mb-3 font-bold text-accent">💭 생각해 볼 문제</h5>
+          <h5 className="mb-3 font-bold text-accent">검토 사항</h5>
           <dl className="grid gap-3 sm:grid-cols-2">
             {info.process > 2 ? (
               laterQuestions.map(([q, a]) => <Answer key={q} question={q}>{a}</Answer>)
@@ -112,8 +111,8 @@ function ProcessPanel({ info, specs, checkedAt }: PanelProps) {
 
       <CheckItem step={3} title="화면 동작">
         <p>
-          이 화면은 배포 주소에서 열리고, 위 그래프는 DB에서 읽은 측정값 {count}건으로 그렸어요.
-          <span className="block text-sm text-muted">DB 조회 시각 {checkedAt} · 새로고침하면 다시 조회해요.</span>
+          이 화면은 배포 주소에서 열리고, 그래프는 DB 측정값 {count}건을 사용합니다.
+          <span className="block text-sm text-muted">DB 조회 시각 {checkedAt} · 새로고침 시 다시 조회합니다.</span>
         </p>
       </CheckItem>
     </article>
@@ -124,10 +123,9 @@ function CheckItem({ step, title, children }: { step: number; title: string; chi
   return (
     <section className="mt-5 border-t border-line pt-4">
       <h4 className="mb-3 flex items-center gap-2 font-bold">
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent/15 text-sm text-accent">{step}</span>
-        {title}
+        {step}. {title}
       </h4>
-      <div className="flex flex-col gap-3 pl-8 leading-relaxed">{children}</div>
+      <div className="flex flex-col gap-3 leading-relaxed">{children}</div>
     </section>
   );
 }

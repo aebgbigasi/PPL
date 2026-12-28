@@ -40,7 +40,7 @@ export default function TrendChart({ title, values, unit, min, max, limit }: Tre
       <header className="mb-3 flex items-baseline justify-between gap-2">
         <h3 className="text-sm text-muted">{title}</h3>
         <p className="text-lg font-bold tabular-nums">
-          {isAlarm && <span className="mr-2 text-sm text-warn">⚠ 기준 초과</span>}
+          {isAlarm && <span className="mr-2 text-sm text-warn">기준 초과</span>}
           {latest.toFixed(1)}
           {unit}
         </p>

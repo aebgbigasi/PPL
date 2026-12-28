@@ -11,8 +11,7 @@ export default async function ProcessAlerts() {
   if (alerts.length === 0) {
     return (
       <p className="flex items-center gap-2 rounded-xl border border-line bg-panel px-6 py-4">
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">✓</span>
-        공정 1~4의 최근 측정값이 모두 정상 범위 안에 있어요.
+        공정 1~4 최근 측정값: 이상 없음
       </p>
     );
   }
@@ -20,8 +19,8 @@ export default async function ProcessAlerts() {
   return (
     <section className="rounded-xl border border-warn bg-warn/10 px-6 py-5">
       <h2 className="flex items-center gap-2 text-lg font-bold text-warn">
-        <span>⚠ 지금 확인할 것</span>
-        <span className="rounded-full bg-warn px-2 py-0.5 text-sm text-background">{alerts.length}건</span>
+        <span>알람</span>
+        <span className="text-sm">{alerts.length}건</span>
       </h2>
       <ul className="mt-3 flex flex-col gap-3">
         {alerts.map(({ spec, last }) => {

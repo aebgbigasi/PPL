@@ -40,7 +40,7 @@ export default function LineDetail({ initialLine }: { initialLine: Line }) {
         <TrendChart title="온도 추이" values={history.map((l) => l.temp)} unit="℃" min={65} max={90} limit={TEMP_LIMIT} />
         <TrendChart title="수율 추이" values={history.map((l) => l.yield)} unit="%" min={90} max={100} />
       </section>
-      <p className="text-sm text-muted">DB 값에서 시작해 1초마다 바뀌는 모의 데이터예요.</p>
+      <p className="text-sm text-muted">DB 초기값 기준 모의 데이터 (1초 갱신)</p>
     </>
   );
 }

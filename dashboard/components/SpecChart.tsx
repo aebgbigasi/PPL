@@ -41,11 +41,11 @@ export default function SpecChart({ title, tag, unit, cycle, range, min, max, po
 
   return (
     <article className="min-w-0 rounded-lg border border-line bg-background px-4 py-4">
-      <span className="inline-block rounded-full bg-accent/10 px-2 py-0.5 text-xs font-bold text-accent">{tag}</span>
+      <span className="block text-xs text-muted">{tag}</span>
       <header className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
         <h5 className="font-bold">{title}</h5>
         <p className="font-bold tabular-nums">
-          {out(last.value) && <span className="mr-2 text-sm text-warn">⚠ 기준 벗어남</span>}
+          {out(last.value) && <span className="mr-2 text-sm text-warn">기준 벗어남</span>}
           {last.value}
           {unit}
         </p>
