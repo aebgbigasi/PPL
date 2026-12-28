@@ -112,6 +112,17 @@
   .station.alarm{border-color:var(--warn);background:var(--warn-soft)}
   .station canvas{display:block;width:100%;border-radius:6px}
   .arrow{flex-basis:16px!important}
+  .cv{position:relative}
+  .zoom{position:absolute;top:4px;right:4px;width:24px;height:24px;border:1px solid #8793a5;border-radius:6px;background:rgba(5,10,18,.8);color:#fff;font-size:14px;line-height:1;padding:0}
+  .zoom:hover,.zoom:focus-visible{background:var(--accent);border-color:var(--accent)}
+  #zoomBox{border:none;border-radius:14px;padding:0;width:min(1100px,94vw,calc((90vh - 100px)*1.9));background:var(--surface);color:var(--ink)}
+  #zoomBox::backdrop{background:rgba(5,10,18,.7)}
+  .zbody{padding:14px}
+  .zhead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  #zoomBad{color:var(--warn);font-weight:700;font-size:13px}
+  #zoomClose{margin-left:auto;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 12px;font-weight:700;font-size:13px}
+  #zoomBox canvas{display:block;width:100%;border-radius:8px}
+  #zoomDesc{margin:8px 0 0;font-size:13px;color:var(--muted)}
   footer{max-width:1500px;margin:0 auto;padding:0 20px 30px;color:var(--muted);font-size:12px}
 </style>
 </head>
@@ -184,6 +195,13 @@
 </div>
 <footer>교내 수업용 프로토타입 · 공정 1(웨이퍼 제조)·2(산화)·3(포토)·4(식각) · 실제 공정 수치가 아니라 데모용 가상값입니다.</footer>
 
+<dialog id="zoomBox">
+  <div class="zbody">
+    <div class="zhead"><b id="zoomTitle"></b><span id="zoomBad"></span><button id="zoomClose">✕ 닫기</button></div>
+    <canvas width="1600" height="840" role="img" aria-label="확대한 설비 동작"></canvas>
+    <p id="zoomDesc"></p>
+  </div>
+</dialog>
 <script>
 "use strict";
 
@@ -404,7 +422,7 @@ function renderPipeline(){
     pipeFor = active;
     box.innerHTML = active.stations.map((name,i)=>(i?'<div class="arrow">→</div>':"") +
       `<div class="station" title="${SIM_TEXT[active.id][i]}"><div class="name"><span class="idx">${i+1}</span> ${name}</div><div class="state"></div>
-       <canvas width="400" height="210" role="img" aria-label="${name} 설비 동작: ${SIM_TEXT[active.id][i]}"></canvas></div>`).join("");
+       <div class="cv"><canvas width="400" height="210" role="img" aria-label="${name} 설비 동작: ${SIM_TEXT[active.id][i]}"></canvas><button class="zoom" data-i="${i}" title="크게 보기" aria-label="${name} 크게 보기">⛶</button></div></div>`).join("");
   }
   const cur = stageIndex();
   box.querySelectorAll(".station").forEach((el,i)=>{
@@ -562,7 +580,8 @@ const metal=(y,h)=>grad(0,y,0,y+h,["#dbe2ea","#8c98a9","#5b6678"]);
 function line(x1,y1,x2,y2,c,w=2){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
 function oval(x,y,rx,ry,fill,stroke,w=1.5){ctx.beginPath();ctx.ellipse(x,y,rx,Math.max(ry,.1),0,0,TAU);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke();}}
 function glow(x,y,r,rgb,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(1,`rgba(${rgb},0)`);ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);}
-function label(t,x,y,tx,ty){return; /* 작은 화면에서는 글씨가 안 읽혀 생략 */if(tx!==undefined){line(x,y-4,tx,ty,"rgba(200,214,232,.5)",1);oval(tx,ty,2.5,2.5,"#c8d6e8");}
+let zoomed=null, showLabels=false;
+function label(t,x,y,tx,ty){if(!showLabels)return; /* 작은 화면에서는 글씨가 안 읽혀 생략 */if(tx!==undefined){line(x,y-4,tx,ty,"rgba(200,214,232,.5)",1);oval(tx,ty,2.5,2.5,"#c8d6e8");}
   ctx.font="12px 'Malgun Gothic',sans-serif";ctx.textAlign="center";const w=ctx.measureText(t).width+12;box(x-w/2,y-16,w,20,"rgba(8,14,24,.85)",4);ctx.fillStyle="#e6eef8";ctx.fillText(t,x,y-2);}
 /* 윗면에서 본 것처럼 기울인 웨이퍼 */
 function wafer(x,y,rx,o={}){const ry=rx*(o.k??.28);
@@ -757,6 +776,13 @@ function drawSim(now){
     ctx=c.getContext("2d");ctx.setTransform(.5,0,0,.5,0,0);
     ctx.save();room();SIM_SCENES[active.id][i]((simT%6)/6,simT,fault);ctx.restore();
   });
+  if(zoomed!==null){
+    const i=zoomed, name=active.stations[i], here=active.signals.filter(s=>s.station===name);
+    ctx=document.querySelector("#zoomBox canvas").getContext("2d");ctx.setTransform(2,0,0,2,0,0);
+    showLabels=true;ctx.save();room();SIM_SCENES[active.id][i]((simT%6)/6,simT,fault);hud(here,simT);ctx.restore();showLabels=false;
+    const bad=here.filter(s=>s.fault||s.wasBreach).map(s=>s.label);
+    document.getElementById("zoomBad").textContent=bad.length?"⚠ "+bad.join(", ")+" 이상":"";
+  }
 }
 const SIM_TEXT={
  1:["단결정 성장로: 녹인 실리콘에서 시드를 돌리며 끌어올립니다.","다중 와이어 쏘: 빠르게 도는 와이어 사이로 잉곳을 내려 자릅니다.","CMP 연마기: 돌아가는 패드에 웨이퍼를 눌러 갈아냅니다.","세정 벤치: 로봇이 카세트를 약액조·헹굼조·건조조로 옮깁니다.","표면 검사기: 레이저로 훑어 결함 위치를 지도에 찍습니다."],
@@ -794,6 +820,18 @@ document.getElementById("btnReset").addEventListener("click", ()=>{
   }
   render();
 });
+
+const zoomBox=document.getElementById("zoomBox");
+document.getElementById("pipeline").addEventListener("click",e=>{
+  const b=e.target.closest(".zoom"); if(!b)return;
+  zoomed=+b.dataset.i;
+  document.getElementById("zoomTitle").textContent=`공정 ${active.id}. ${active.name} · ${zoomed+1}. ${active.stations[zoomed]}`;
+  document.getElementById("zoomDesc").textContent=SIM_TEXT[active.id][zoomed];
+  zoomBox.showModal();
+});
+document.getElementById("zoomClose").addEventListener("click",()=>zoomBox.close());
+zoomBox.addEventListener("click",e=>{ if(e.target===zoomBox) zoomBox.close(); });
+zoomBox.addEventListener("close",()=>{ zoomed=null; });
 
 startLoop();
 render();
