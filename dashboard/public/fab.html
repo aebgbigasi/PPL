@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공정 대시보드 — 공정 1~4 실시간 프로토타입</title>
+<style>
+  :root{
+    --bg:#f2f5f8; --surface:#ffffff; --ink:#101826; --muted:#5b6b82; --line:#e1e7ef;
+    --accent:#0f766e; --accent-soft:#e1f3f1; --warn:#d9480f; --warn-soft:#fdeadf; --ok:#2f8f4e; --ok-soft:#e7f6ec;
+    font-family:"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  }
+  :root{--card:#ffffff;--th:#111c2d;--si:#a9b8c8;--ox:#2ec4b6;--pr:#e8a6b8;--light:#ffd466;color-scheme:light}
+  button{color:inherit}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);line-height:1.5}
+  h1,h2,h3,h4{margin:0}
+  button{font:inherit;cursor:pointer}
+  .app{display:grid;grid-template-columns:200px 1fr 300px;gap:18px;padding:20px;max-width:1500px;margin:0 auto}
+  @media (max-width:1150px){.app{grid-template-columns:1fr;}}
+
+  /* 좌측 공정 선택 */
+  .side{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;align-self:start;position:sticky;top:20px}
+  .side h1{font-size:15px;margin-bottom:12px}
+  .side nav{display:flex;flex-direction:column;gap:4px}
+  .side button{display:block;width:100%;text-align:left;padding:9px 12px;border:none;border-radius:8px;background:transparent;color:var(--muted);font-weight:700;font-size:14px}
+  .side button.active{background:var(--accent-soft);color:var(--accent)}
+  .side .note{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);line-height:1.6}
+  @media (max-width:1150px){.side{position:static}.side nav{flex-direction:row;overflow-x:auto}}
+
+  main{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+
+  /* 헤더 */
+  .head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+  .head h2{font-size:20px}
+  .stat{font-size:13px;color:var(--muted)}
+  .stat b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .controls{margin-left:auto;display:flex;gap:8px}
+  .controls button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;font-size:13px;font-weight:700}
+  .controls button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  /* 설비 파이프라인 */
+  .pipeline{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding-bottom:4px}
+  .station{flex:1 1 0;min-width:92px;cursor:pointer;text-align:left;background:transparent;border:1px solid var(--line);border-radius:12px;padding:12px;position:relative}
+  .station.current{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft) inset}
+  .station .idx{font-size:11px;color:var(--muted)}
+  .station .name{font-weight:700;margin:2px 0 8px}
+  .station .lot{font-size:12px;font-weight:700;color:var(--accent)}
+  .station .empty{font-size:12px;color:var(--muted)}
+  .arrow{flex:0 0 28px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+
+  /* 신호 카드 그리드 */
+  .signals{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+  .signal{border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;transition:border-color .15s}
+  .signal:hover{border-color:var(--accent)}
+  .signal.selected{border-color:var(--accent);background:var(--accent-soft)}
+  .signal.breach{border-color:var(--warn);background:var(--warn-soft)}
+  .signal .tag{font-size:11px;font-weight:700;color:var(--accent);background:var(--card);border-radius:999px;padding:1px 7px;display:inline-block;margin-bottom:6px}
+  .signal.breach .tag{color:var(--warn)}
+  .signal .val{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+  .signal .range{font-size:11px;color:var(--muted);margin-top:2px}
+  .signal .flt{margin-top:8px;width:100%;border:1px dashed var(--warn);color:var(--warn);background:var(--card);border-radius:7px;padding:4px 0;font-size:11px;font-weight:700}
+  .signal .flt:disabled{opacity:.4;cursor:default}
+  .spark{display:block;margin-top:6px}
+
+  /* 큰 추이 그래프 */
+  .trendhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .trendhead h3{font-size:14px}
+  .legend{font-size:12px;color:var(--muted);display:flex;gap:12px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  thead tr{background:var(--th);color:#fff}
+  th,td{padding:8px 10px;text-align:left;white-space:nowrap}
+  tbody tr{border-bottom:1px solid var(--line)}
+  tbody tr.inprogress td{color:var(--muted);font-style:italic}
+  td.bad{color:var(--warn);font-weight:700}
+  .verdict-ok{color:var(--ok);font-weight:700}
+  .verdict-bad{color:var(--warn);font-weight:700}
+
+  /* 우측 패널 */
+  .right{display:flex;flex-direction:column;gap:16px}
+  .panel{background:var(--surface);border-radius:14px;padding:16px}
+  .panel.warn{border:1px solid var(--warn);background:var(--warn-soft)}
+  .panel.plain{border:1px solid var(--line)}
+  .panel h3{font-size:14px;display:flex;align-items:center;gap:8px}
+  .count{background:var(--warn);color:#fff;border-radius:999px;font-size:11px;padding:1px 8px}
+  .alert-item{border-left:3px solid var(--warn);background:var(--card);border-radius:8px;padding:8px 10px;margin-top:10px;font-size:12.5px}
+  .alert-item b{font-size:13px}
+  .spec-item{padding:9px 0;border-top:1px solid var(--line);font-size:12.5px}
+  .spec-item:first-child{border-top:none;padding-top:0}
+  .spec-item .l{font-weight:700}
+  .spec-item .m{color:var(--muted);display:block;margin-top:2px}
+  .badge-assume{display:inline-block;margin-top:4px;font-size:10.5px;color:var(--warn);background:var(--warn-soft);border-radius:999px;padding:1px 7px}
+
+  .station.pinned{border:2px dashed var(--accent)}
+  .simwrap{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--card)}
+    .simwrap.alarm{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn) inset}
+  .simbar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:6px}
+  .simbar button,.rework{border:1px solid var(--accent);color:var(--accent);background:var(--card);border-radius:7px;padding:3px 10px;font-size:12px;font-weight:700}
+  .paused .simwrap *{animation-play-state:paused!important}
+  .info p{margin:6px 0;font-size:13px}
+  .qa{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+  .qa div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px}
+  .qa b{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+  .pipeline .station{min-width:140px;padding:8px;cursor:default}
+  .station .name{margin:0;font-size:14px}
+  .station .state{font-size:11px;margin:2px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .station .state.warn{color:var(--warn);font-weight:700}
+  .station.alarm{border-color:var(--warn);background:var(--warn-soft)}
+  .station canvas{display:block;width:100%;border-radius:6px}
+  .arrow{flex-basis:16px!important}
+  footer{max-width:1500px;margin:0 auto;padding:0 20px 30px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="side">
+    <h1>설비 시뮬레이션</h1>
+    <p style="margin:0 0 10px;font-size:13px"><a href="/dashboard" style="color:var(--accent)">← 대시보드로 (DB 데이터)</a></p>
+    <nav id="procNav"></nav>
+    <p class="note">⚠ 모든 수치는 실습용 가상 데이터입니다. 실제 설비 기준이 아닙니다.<br><br>"고장 내기"를 누르면 해당 신호가 서서히 정상 범위를 벗어나고, 몇 초 뒤 검사 결과에 불량으로 나타납니다.</p>
+  </aside>
+
+  <main>
+    <section class="card head">
+      <h2 id="procTitle"></h2>
+      <span class="stat">공장 경과 <b id="statTime">0분</b></span>
+      <span class="stat">누적 양품률 <b id="statYield">100%</b></span>
+      <span class="stat">불량 로트 <b id="statBad">0 / 0</b></span>
+      <div class="controls">
+        <button id="btnSpeed">▶ 보통(1배)</button>
+        <button id="btnPause">⏸ 일시정지</button>
+        <button id="btnReset">↺ 처음부터</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3 style="font-size:14px;margin-bottom:10px">설비 흐름 <span style="font-weight:400;color:var(--muted)">진행 중인 로트가 단계를 따라 이동해요</span></h3>
+      <div class="pipeline" id="pipeline"></div>
+    </section>
+
+    <section class="card">
+      <h3 style="font-size:14px;margin-bottom:10px">① 불량 발생 이전에 관찰 가능한 신호 <span style="font-weight:400;color:var(--muted)">카드를 누르면 아래 그래프에 크게 표시돼요</span></h3>
+      <div class="signals" id="signals"></div>
+    </section>
+
+    <section class="card">
+      <div class="trendhead">
+        <h3 id="trendTitle">추이</h3>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--accent)"></i>정상</span>
+          <span><i class="dot" style="background:var(--warn)"></i>기준 벗어남</span>
+        </div>
+      </div>
+      <svg id="trendSvg" viewBox="0 0 600 170" style="width:100%;height:170px" preserveAspectRatio="none"></svg>
+      <p id="trendCaption" style="font-size:12px;color:var(--muted);margin-top:6px"></p>
+    </section>
+
+    <section class="card">
+      <h3 style="font-size:14px;margin-bottom:10px">③ 검사 결과 (불량 이후 확인되는 값) <span style="font-weight:400;color:var(--muted)">신호가 먼저 흔들리고, 몇 로트 뒤 이 표에 불량이 나타나요</span></h3>
+      <div style="overflow-x:auto">
+        <table id="lotTable"></table>
+      </div>
+    </section>
+
+    <section class="card info" id="studyCard"></section>
+  </main>
+
+  <aside class="right">
+    <div class="panel warn">
+      <h3>④ 현장 관리자가 즉시 알아야 할 것 <span class="count" id="alertCount">0건</span></h3>
+      <div id="alerts"></div>
+      <p id="alertsEmpty" style="font-size:12.5px;color:var(--muted);margin-top:10px">지금은 모든 신호가 정상 범위 안에 있어요.</p>
+    </div>
+    <div class="panel plain">
+      <h3>② 신호의 기록 주기 · 정상 범위와 근거</h3>
+      <div id="specs"></div>
+    </div>
+  </aside>
+
+</div>
+<footer>교내 수업용 프로토타입 · 공정 1(웨이퍼 제조)·2(산화)·3(포토)·4(식각) · 실제 공정 수치가 아니라 데모용 가상값입니다.</footer>
+
+<script>
+"use strict";
+
+// ---------- 공정별 데이터 정의 ----------
+function makeSignal(cfg){
+  return Object.assign({
+    value: cfg.base, history: Array(40).fill(cfg.base), wasBreach:false, fault:null,
+  }, cfg);
+}
+
+function buildProcesses(){
+  return [
+    {
+      id:1, name:"웨이퍼 제조", defect:"표면·두께 불량",
+      stations:["잉곳 성장","절단","연마","세정","검사"],
+      ticksPerLot: 20, lotPrefix:"W",
+      signals:[
+        makeSignal({action:"인상 속도 설정을 확인", key:"pull", label:"인상 속도", unit:"mm/분", station:"잉곳 성장", normal:[0.8,1.2], simMin:0.4, simMax:1.8, base:1.0, noise:0.03, faultDir:1, faultStep:0.03,
+          cycle:"시간 단위 (1분마다)", owner:"잉곳 성장 엔지니어", result:"thickness_dev"}),
+        makeSignal({action:"슬러리 냉각 장치를 점검", key:"slurry", label:"슬러리 온도", unit:"℃", station:"연마", normal:[23,27], simMin:18,simMax:34, base:25, noise:0.4, faultDir:1, faultStep:0.5,
+          cycle:"시간 단위 (연마 중 1분마다)", owner:"연마 공정 엔지니어", result:"warpage"}),
+        makeSignal({action:"와이어 장력을 재설정", key:"tension", label:"와이어 장력", unit:"N", station:"절단", normal:[23,27], simMin:17,simMax:33, base:25, noise:0.4, faultDir:-1, faultStep:0.5,
+          cycle:"웨이퍼 단위 (절단마다)", owner:"절단 공정 엔지니어", result:"thickness"}),
+        makeSignal({action:"연마 헤드 압력을 점검", key:"pressure", label:"연마 압력", unit:"bar", station:"연마", normal:[0.12,0.18], simMin:0.06,simMax:0.26, base:0.15, noise:0.004, faultDir:1, faultStep:0.006,
+          cycle:"시간 단위 (연마 중 1분마다)", owner:"연마 공정 엔지니어", result:"thickness"}),
+        makeSignal({action:"세정을 멈추고 초순수 라인 점검", key:"rinse", label:"초순수 유량", unit:"L/분", station:"세정", normal:[17,23], simMin:10,simMax:30, base:20, noise:0.5, faultDir:-1, faultStep:0.6,
+          cycle:"시간 단위 (세정 중 1분마다)", owner:"세정 공정 엔지니어", result:"defect"}),
+      ],
+      results:[
+        {key:"thickness", label:"두께", unit:"㎛", normal:[750,800], base:775, noise:3},
+        {key:"thickness_dev", label:"두께 편차", unit:"㎛", normal:[0,10], base:5, noise:1.2},
+        {key:"warpage", label:"휨", unit:"㎛", normal:[0,30], base:16, noise:3},
+        {key:"defect", label:"표면 결함수", unit:"개", normal:[0,10], base:3, noise:1.5},
+      ],
+    },
+    {
+      id:2, name:"산화", defect:"두께 불량",
+      stations:["넣기","데우기","산화","식히기","측정"],
+      ticksPerLot: 24, lotPrefix:"B",
+      signals:[
+        makeSignal({action:"다음 배치 투입을 멈추고 온도 점검", key:"furnace", label:"확산로 온도", unit:"℃", station:"산화", normal:[995,1005], simMin:980,simMax:1030, base:1000, noise:0.6, faultDir:1, faultStep:0.9,
+          cycle:"시간 단위 (5분마다)", owner:"산화 공정 엔지니어", result:"oxide"}),
+        makeSignal({action:"가스 공급 장치 점검", key:"o2", label:"산소 유량", unit:"slm", station:"산화", normal:[4.8,5.2], simMin:3.6,simMax:6.4, base:5.0, noise:0.06, faultDir:-1, faultStep:0.07,
+          cycle:"시간 단위 (산화 중 1분마다)", owner:"산화 공정 엔지니어", result:"oxide"}),
+        makeSignal({action:"승온 프로그램 확인", key:"ramp", label:"승온 속도", unit:"℃/분", station:"데우기", normal:[8,12], simMin:4,simMax:18, base:10, noise:0.3, faultDir:1, faultStep:0.4,
+          cycle:"배치 단위 (넣을 때마다)", owner:"산화 공정 엔지니어", result:"uniform"}),
+      ],
+      results:[
+        {key:"oxide", label:"산화막 두께", unit:"nm", normal:[95,105], base:100, noise:1.2},
+        {key:"uniform", label:"두께 균일도 편차", unit:"%", normal:[0,3], base:1.4, noise:0.4},
+      ],
+    },
+    Object.assign({"id":3,"name":"포토","defect":"초점·정렬·굵기 불량","stations":["도포","노광","현상","검사"],"ticksPerLot":20,"lotPrefix":"P","study":{"work":"감광액을 얇게 바르고(도포), 마스크를 대고 빛을 비춘 뒤(노광), 약품으로 씻어(현상) 회로 무늬를 만들고 검사한다.","defect":"정렬 불량: 아래층과 무늬 위치가 어긋남.","link":"노광 중 정렬 위치 오차가 커지면 검사 단계의 '정렬 어긋남' 측정값이 기준을 넘는다.","source":"12-28 강의 슬라이드 3.1~3.6 (포토)"}}, {
+      signals:[
+        makeSignal({"key":"spin","label":"도포 회전수","unit":"rpm","station":"도포","normal":[2900,3100],"simMin":2600,"simMax":3400,"base":3000,"noise":20,"faultDir":1,"faultStep":30,"cycle":"웨이퍼 단위 (1장마다)","owner":"포토 공정 엔지니어","result":"cd","action":"트랙 장비 회전수 점검"}),
+        makeSignal({"key":"align","label":"정렬 위치 오차","unit":"nm","station":"노광","normal":[-6,6],"simMin":-20,"simMax":20,"base":0,"noise":1,"faultDir":1,"faultStep":1.2,"cycle":"웨이퍼 단위 (1장마다)","owner":"노광 장비 담당자","result":"overlay","action":"식각 투입을 보류하고 노광기 정렬 재보정"}),
+        makeSignal({"key":"focus","label":"초점 오차","unit":"nm","station":"노광","normal":[-30,30],"simMin":-90,"simMax":90,"base":0,"noise":5,"faultDir":1,"faultStep":6,"cycle":"웨이퍼 단위 (1장마다)","owner":"노광 장비 담당자","result":"blur","action":"식각 투입을 보류하고 초점 재설정"}),
+        makeSignal({"key":"dose","label":"노광량","unit":"mJ/cm²","station":"노광","normal":[29,31],"simMin":26,"simMax":34,"base":30,"noise":0.2,"faultDir":1,"faultStep":0.25,"cycle":"웨이퍼 단위 (1장마다)","owner":"포토 공정 엔지니어","result":"cd","action":"노광량 설정 확인"}),
+        makeSignal({"key":"devtemp","label":"현상액 온도","unit":"℃","station":"현상","normal":[22,24],"simMin":19,"simMax":28,"base":23,"noise":0.2,"faultDir":1,"faultStep":0.25,"cycle":"시간 단위 (1분마다)","owner":"포토 공정 엔지니어","result":"cd","action":"현상액 온도 조절기 점검"}),
+      ],
+      results:[{"key":"cd","label":"선 굵기","unit":"nm","normal":[43,47],"base":45,"noise":1.2},{"key":"overlay","label":"정렬 어긋남","unit":"nm","normal":[0,8],"base":3,"noise":2},{"key":"blur","label":"무늬 흐림","unit":"%","normal":[0,5],"base":2,"noise":1}],
+    }),
+    Object.assign({"id":4,"name":"식각","defect":"덜 깎임·너무 깎임·모양 불량","stations":["넣기","진공","플라즈마","깎기","종료"],"ticksPerLot":22,"lotPrefix":"E","study":{"work":"감광액이 덮지 않은 부분의 막만 플라즈마(이온)로 깎아 내고, 감광액을 벗겨 무늬를 남긴다. 되돌릴 수 없는 공정이다.","defect":"덜 깎임: 바닥에 막이 남음.","link":"플라즈마 전력·가스 유량이 낮아지거나 앞 공정 산화막이 두꺼우면 '남은 막' 측정값이 기준을 넘는다.","source":"12-28 강의 슬라이드 4.1~4.4 (식각)"}}, {
+      signals:[
+        makeSignal({"key":"vac","label":"챔버 압력","unit":"mTorr","station":"진공","normal":[18,22],"simMin":12,"simMax":30,"base":20,"noise":0.4,"faultDir":1,"faultStep":0.6,"cycle":"시간 단위 (1초마다)","owner":"식각 장비 담당자","result":"angle","action":"장비를 멈추고 진공 펌프 점검"}),
+        makeSignal({"key":"rf","label":"플라즈마 전력","unit":"W","station":"플라즈마","normal":[480,520],"simMin":420,"simMax":580,"base":500,"noise":4,"faultDir":-1,"faultStep":5,"cycle":"시간 단위 (1초마다)","owner":"식각 공정 엔지니어","result":"residue","action":"장비를 즉시 멈추고 전원부 점검"}),
+        makeSignal({"key":"etchgas","label":"식각 가스 유량","unit":"sccm","station":"깎기","normal":[48,52],"simMin":40,"simMax":60,"base":50,"noise":0.5,"faultDir":-1,"faultStep":0.6,"cycle":"시간 단위 (1초마다)","owner":"식각 공정 엔지니어","result":"residue","action":"장비를 즉시 멈추고 가스 공급 점검"}),
+        makeSignal({"key":"etchtime","label":"식각 시간","unit":"초","station":"종료","normal":[58,62],"simMin":50,"simMax":72,"base":60,"noise":0.4,"faultDir":1,"faultStep":0.6,"cycle":"웨이퍼 단위 (1장마다)","owner":"식각 공정 엔지니어","result":"recess","action":"종료 시점 설정을 확인하고 다음 웨이퍼 보류"}),
+      ],
+      results:[{"key":"residue","label":"남은 막","unit":"nm","normal":[0,2],"base":0.8,"noise":0.6},{"key":"recess","label":"아래층 파임","unit":"nm","normal":[0,3],"base":1.2,"noise":0.8},{"key":"angle","label":"옆면 각도","unit":"°","normal":[87,90],"base":88.5,"noise":0.8}],
+    }),
+  ];
+}
+
+const procs = buildProcesses();
+let active = procs[0];
+let running = true;
+let speedMs = 1000;
+let tickHandle = null;
+let factoryMinutes = 0;
+let selectedKey = active.signals[0].key;
+
+for(const p of procs){
+  p.lotSeq = 0;
+  p.lot = {id:null, tick:0, breached:new Set()};
+  p.history = []; // 완료된 로트들 (최근이 앞)
+  p.stats = {total:0, good:0};
+  startLot(p);
+}
+
+function startLot(p){
+  p.lotSeq++;
+  p.lot = {id:`${p.lotPrefix}-${String(p.lotSeq).padStart(2,"0")}`, tick:0, breached:new Set()};
+  if (p.id===4){
+    const ox = procs[1].history[0];
+    p.lot.src = ox ? {id:ox.id, oxide:ox.values.oxide} : {id:"B-00(이전 재고)", oxide:100};
+  }
+}
+
+function clamp(v,min,max){ return Math.min(max, Math.max(min, v)); }
+
+function stepSignal(p, s){
+  let bias = 0;
+  if (s.fault){
+    bias = s.faultDir * s.faultStep;
+    s.fault.ticksLeft--;
+    if (s.fault.ticksLeft <= 0) s.fault = null;
+  } else {
+    // 평소에는 정상값으로 살짝 되돌아오려는 경향
+    const mid = (s.normal[0]+s.normal[1])/2;
+    bias = (mid - s.value) * 0.03;
+  }
+  s.value = clamp(s.value + (Math.random()-0.5)*s.noise + bias, s.simMin, s.simMax);
+  s.history.push(s.value);
+  if (s.history.length > 60) s.history.shift();
+  const breach = s.value < s.normal[0] || s.value > s.normal[1];
+  if (breach && !s.wasBreach){
+    pushAlert(p, s);
+  }
+  s.wasBreach = breach;
+  return breach;
+}
+
+const alerts = []; // {time, procName, label, value, unit, normal, defect}
+function pushAlert(p, s){
+  alerts.unshift({
+    time: factoryMinutes, procName: p.name, label: s.label, value: s.value, unit: s.unit,
+    normal: s.normal, defect: p.defect, notify: s.owner, action: s.action || p.action,
+  });
+  if (alerts.length > 8) alerts.pop();
+}
+
+function finalizeLot(p){
+  const row = {id:p.lot.id, values:{}};
+  let bad = false;
+  for(const r of p.results){
+    const influenced = p.signals.some(s => s.result===r.key && p.lot.breached.has(s.key));
+    let v = r.base + (Math.random()-0.5)*r.noise;
+    if (influenced){
+      const over = r.normal[0] === 0 || Math.random() < 0.7;
+      v = over ? r.normal[1] + r.noise*(1+Math.random()*2) : Math.max(0, r.normal[0] - r.noise*(1+Math.random()*2));
+    }
+    // 앞 공정(산화) 두께가 식각 결과에 영향
+    if (p.id===4 && p.lot.src){
+      if ((r.key==="residue" && p.lot.src.oxide>105) || (r.key==="recess" && p.lot.src.oxide<95)) v = r.normal[1] + 1 + Math.random()*2;
+    }
+    row.values[r.key] = v;
+    if (v < r.normal[0] || v > r.normal[1]) bad = true;
+  }
+  row.bad = bad;
+  row.src = p.lot.src;
+  p.history.unshift(row);
+  if (p.history.length > 6) p.history.pop();
+  p.stats.total++;
+  if(!bad) p.stats.good++;
+}
+
+function tick(){
+  factoryMinutes++;
+  for(const p of procs){
+    for(const s of p.signals){
+      const breach = stepSignal(p, s);
+      if (breach) p.lot.breached.add(s.key);
+    }
+    p.lot.tick++;
+    if (p.lot.tick >= p.ticksPerLot){
+      finalizeLot(p);
+      startLot(p);
+    }
+  }
+  render();
+}
+
+function triggerFault(p, key){
+  const s = p.signals.find(x=>x.key===key);
+  if (!s || s.fault) return;
+  s.fault = {ticksLeft: 10 + Math.floor(Math.random()*6)};
+}
+
+// ---------- 렌더링 ----------
+function sparkPath(hist, normal, w, h){
+  const vals = hist;
+  const lo = Math.min(...vals, normal[0]);
+  const hi = Math.max(...vals, normal[1]);
+  const span = (hi-lo) || 1;
+  const pts = vals.map((v,i)=>{
+    const x = (i/(vals.length-1))*w;
+    const y = h - ((v-lo)/span)*h;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  return pts.join(" ");
+}
+
+function renderNav(){
+  const nav = document.getElementById("procNav");
+  nav.innerHTML = "";
+  for(const p of procs){
+    const b = document.createElement("button");
+    b.textContent = `공정 ${p.id}. ${p.name}`;
+    b.className = p.id===active.id ? "active" : "";
+    b.onclick = () => { active = p; pinned = null; selectedKey = active.signals[0].key; render(); };
+    nav.appendChild(b);
+  }
+}
+
+function renderHead(){
+  document.getElementById("procTitle").textContent = `공정 ${active.id}. ${active.name}`;
+  document.getElementById("statTime").textContent = `${factoryMinutes}분`;
+  const rate = active.stats.total ? Math.round(active.stats.good/active.stats.total*100) : 100;
+  document.getElementById("statYield").textContent = `${rate}%`;
+  document.getElementById("statBad").textContent = `${active.stats.total-active.stats.good} / ${active.stats.total}`;
+}
+
+let pipeFor = null;
+function renderPipeline(){
+  const box = document.getElementById("pipeline");
+  if (pipeFor !== active){ // 캔버스는 공정이 바뀔 때만 새로 만든다
+    pipeFor = active;
+    box.innerHTML = active.stations.map((name,i)=>(i?'<div class="arrow">→</div>':"") +
+      `<div class="station" title="${SIM_TEXT[active.id][i]}"><div class="name"><span class="idx">${i+1}</span> ${name}</div><div class="state"></div>
+       <canvas width="400" height="210" role="img" aria-label="${name} 설비 동작: ${SIM_TEXT[active.id][i]}"></canvas></div>`).join("");
+  }
+  const cur = stageIndex();
+  box.querySelectorAll(".station").forEach((el,i)=>{
+    const bad = active.signals.filter(s=>s.station===active.stations[i] && (s.fault || s.wasBreach)).map(s=>s.label);
+    el.classList.toggle("current", i===cur);
+    el.classList.toggle("alarm", bad.length>0);
+    const st = el.querySelector(".state");
+    st.className = "state " + (bad.length ? "warn" : i===cur ? "lot" : "empty");
+    st.textContent = bad.length ? "⚠ "+bad.join(", ")+" 이상" : i===cur ? active.lot.id+" 작업 중" : "대기";
+  });
+}
+
+function renderSignals(){
+  const box = document.getElementById("signals");
+  box.innerHTML = "";
+  for(const s of active.signals){
+    const el = document.createElement("div");
+    el.className = "signal" + (s.key===selectedKey ? " selected":"") + (s.wasBreach ? " breach":"");
+    const path = sparkPath(s.history, s.normal, 150, 34);
+    el.innerHTML = `
+      <span class="tag">${s.station}</span>
+      <div class="val">${s.value.toFixed(2)}${s.unit}</div>
+      <svg class="spark" viewBox="0 0 150 34" width="150" height="34"><polyline points="${path}" fill="none" style="stroke:var(${s.wasBreach?'--warn':'--accent'})" stroke-width="2"/></svg>
+      <div class="range">${s.label} · 정상 ${s.normal[0]}~${s.normal[1]}${s.unit}</div>
+      <button class="flt" ${s.fault?"disabled":""}>${s.fault?`고장 진행 중 (${s.fault.ticksLeft})`:"⚠ 고장 내기"}</button>`;
+    el.querySelector(".val").parentElement; // no-op keep structure
+    el.addEventListener("click",(e)=>{ if(e.target.tagName==="BUTTON") return; selectedKey=s.key; render(); });
+    const fire = () => { triggerFault(active, s.key); };
+    el.querySelector(".flt").addEventListener("pointerdown", fire);
+    el.querySelector(".flt").addEventListener("click", fire);
+    box.appendChild(el);
+  }
+}
+
+function renderTrend(){
+  const s = active.signals.find(x=>x.key===selectedKey) || active.signals[0];
+  document.getElementById("trendTitle").textContent = `${s.label} 추이 · ${s.station}`;
+  const w=600,h=170,pad=30;
+  const vals = s.history;
+  const lo = Math.min(...vals, s.normal[0]);
+  const hi = Math.max(...vals, s.normal[1]);
+  const pd = (hi-lo)*0.12 || 1;
+  const top=hi+pd, bottom=lo-pd, span=(top-bottom)||1;
+  const x = i => pad + (i/(vals.length-1))*(w-pad*2);
+  const y = v => h-24 - ((v-bottom)/span)*(h-44);
+  const bandTop = y(s.normal[1]), bandBottom = y(s.normal[0]);
+  let segs = "", cur = [], curBad = vals[0] < s.normal[0] || vals[0] > s.normal[1];
+  vals.forEach((v,i)=>{
+    const bad = v < s.normal[0] || v > s.normal[1];
+    if (bad !== curBad && cur.length){
+      segs += line(cur, curBad); cur = [cur[cur.length-1]];
+    }
+    cur.push([x(i),y(v)]); curBad = bad;
+  });
+  segs += line(cur, curBad);
+  function line(pts, bad){
+    if (pts.length<2) return "";
+    const d = pts.map((p,i)=>(i===0?"M":"L")+p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");
+    return `<path d="${d}" fill="none" style="stroke:var(${bad?'--warn':'--accent'})" stroke-width="2.5"/>`;
+  }
+  const svg = document.getElementById("trendSvg");
+  svg.innerHTML = `
+    <rect x="${pad}" y="${bandTop}" width="${w-pad*2}" height="${bandBottom-bandTop}" style="fill:var(--accent)" opacity="0.08"/>
+    <line x1="${pad}" x2="${w-pad}" y1="${bandTop}" y2="${bandTop}" style="stroke:var(--accent)" stroke-dasharray="4 3" opacity="0.5"/>
+    <line x1="${pad}" x2="${w-pad}" y1="${bandBottom}" y2="${bandBottom}" style="stroke:var(--accent)" stroke-dasharray="4 3" opacity="0.5"/>
+    <text x="4" y="${bandTop+4}" font-size="10" style="fill:var(--muted)">${s.normal[1]}</text>
+    <text x="4" y="${bandBottom+4}" font-size="10" style="fill:var(--muted)">${s.normal[0]}</text>
+    ${segs}
+    <circle cx="${x(vals.length-1)}" cy="${y(vals[vals.length-1])}" r="4" style="fill:var(${curBad?'--warn':'--accent'});stroke:var(--surface)" stroke-width="2"/>`;
+  document.getElementById("trendCaption").textContent =
+    `정상 범위(옅은 띠) ${s.normal[0]}~${s.normal[1]}${s.unit} · ${s.cycle} · 현재 ${s.value.toFixed(2)}${s.unit}`;
+}
+
+function renderTable(){
+  const t = document.getElementById("lotTable");
+  const cols = active.results, isPhoto = active.id===3, isEtch = active.id===4;
+  const srcCell = src => src ? `<td class="${src.oxide<95||src.oxide>105?'bad':''}">${src.id} · ${src.oxide.toFixed(1)}nm</td>` : "<td>-</td>";
+  let html = `<thead><tr><th>로트</th>${isEtch?"<th>앞 공정 산화 배치</th>":""}${cols.map(c=>`<th>${c.label}(${c.unit})</th>`).join("")}<th>판정</th>${isPhoto||isEtch?"<th>조치</th>":""}</tr></thead><tbody>`;
+  html += `<tr class="inprogress"><td>${active.lot.id}</td>${isEtch?srcCell(active.lot.src):""}${cols.map(()=>"<td>진행 중…</td>").join("")}<td>-</td>${isPhoto||isEtch?"<td>-</td>":""}</tr>`;
+  for(const row of active.history){
+    html += `<tr><td>${row.id}</td>${isEtch?srcCell(row.src):""}`;
+    for(const c of cols){
+      const v = row.values[c.key];
+      html += `<td class="${v < c.normal[0] || v > c.normal[1] ?'bad':''}">${v.toFixed(1)}</td>`;
+    }
+    html += `<td class="${row.bad?'verdict-bad':'verdict-ok'}">${row.bad?"불량":row.reworked?"재작업 완료":"정상"}</td>`;
+    if (isPhoto) html += `<td>${row.bad?`<button class="rework" data-id="${row.id}">↻ 재작업</button>`:row.reworked?"감광액 벗기고 다시 함":"식각으로 보냄"}</td>`;
+    if (isEtch) html += `<td class="${row.bad?'bad':''}">${row.bad?"재작업 불가 · 보류/폐기":"다음 공정"}</td>`;
+    html += "</tr>";
+  }
+  t.innerHTML = html;
+  t.querySelectorAll(".rework").forEach(b=>{
+    const go = () => rework(b.dataset.id);
+    b.addEventListener("pointerdown", go); b.addEventListener("click", go);
+  });
+}
+
+function rework(id){
+  const row = procs[2].history.find(r=>r.id===id);
+  if (!row || !row.bad) return;
+  for(const r of procs[2].results) row.values[r.key] = r.base;
+  row.bad = false; row.reworked = true; procs[2].stats.good++;
+  render();
+}
+
+function renderStudy(){
+  const box = document.getElementById("studyCard"), st = active.study;
+  box.hidden = !st;
+  if (!st) return;
+  const qa = [
+    ["포토 불량은 다시 할 수 있고 식각 불량은 그럴 수 없다. 화면에서 어떻게 다르게 다룰까?","포토 표에는 '↻ 재작업' 버튼을 두고, 식각 표에는 '재작업 불가 · 보류/폐기'로 표시한다."],
+    ["정렬이 어긋난 것은 어느 시점에 알 수 있을까?","노광 중 '정렬 위치 오차'로 먼저 눈치채고, 포토 ④검사의 '정렬 어긋남' 측정에서 확정한다. 식각 전이라 재작업할 수 있다."],
+    ["앞 공정(산화)의 결과가 식각에 영향을 준다면, 그 연결을 어떻게 남길까?","식각 로트마다 산화 배치 번호와 막 두께를 함께 기록한다(식각 검사 결과 표의 '앞 공정 산화 배치')."],
+    ["문제가 생겼을 때 누구에게 무엇을 먼저 알려야 할까?","해당 신호의 담당자에게 벗어난 값·정상 범위·할 일을 먼저 알린다(오른쪽 ④ 알림)."]];
+  box.innerHTML = `<h3 style="font-size:14px;margin:0 0 8px">생각해 볼 문제 (공정 3·4)</h3>
+    <div class="qa">${qa.map(q=>`<div><b>${q[0]}</b>${q[1]}</div>`).join("")}</div>`;
+}
+
+function renderAlerts(){
+  const list = alerts.filter(a=>a.procName===active.name);
+  document.getElementById("alertCount").textContent = `${list.length}건`;
+  document.getElementById("alertsEmpty").style.display = list.length ? "none":"block";
+  document.getElementById("alerts").innerHTML = list.map(a=>`
+    <div class="alert-item">
+      <b>${a.label} ${a.value.toFixed(2)}${a.unit}</b> <span style="color:var(--muted)">(정상 ${a.normal[0]}~${a.normal[1]}${a.unit})</span><br>
+      ${a.defect} 위험 신호 · 공장 경과 ${a.time}분에 감지<br><b>먼저 알릴 사람:</b> ${a.notify}<br><b>할 일:</b> ${a.action}
+    </div>`).join("");
+}
+
+function renderSpecs(){
+  document.getElementById("specs").innerHTML = active.signals.map(s=>`
+    <div class="spec-item">
+      <span class="l">${s.label}</span> <span style="color:var(--muted)">(${s.station})</span>
+      <span class="m">정상 범위 ${s.normal[0]}~${s.normal[1]}${s.unit} · 기록 주기 ${s.cycle}</span>
+      <span class="m">기준을 정하는 사람: ${s.owner}</span>
+      <span class="badge-assume">실습용 가정값 — 실제 근거 자료 조사 필요</span>
+    </div>`).join("");
+}
+
+let pinned = null;
+function stageIndex(){
+  return Math.min(active.stations.length-1, Math.floor((active.lot.tick/active.ticksPerLot)*active.stations.length));
+}
+/* ---- 설비 시뮬레이션 (캔버스) ---- */
+const W=800,H=420,TAU=Math.PI*2;
+let ctx=null, simT=0, lastNow=0;
+const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const ease=u=>u<.5?2*u*u:1-2*(1-u)*(1-u);
+const seg=(u,a,b)=>ease(cl((u-a)/(b-a)));
+const rnd=i=>{const x=Math.sin(i*127.1)*43758.5453;return x-Math.floor(x);};
+function box(x,y,w,h,fill,r=0,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}}
+function grad(x0,y0,x1,y1,stops){const g=ctx.createLinearGradient(x0,y0,x1,y1);stops.forEach((c,i)=>g.addColorStop(i/(stops.length-1),c));return g;}
+const steel=(x,w)=>grad(x,0,x+w,0,["#4a5566","#c9d3df","#8793a5","#e3e9f0","#4a5566"]);
+const metal=(y,h)=>grad(0,y,0,y+h,["#dbe2ea","#8c98a9","#5b6678"]);
+function line(x1,y1,x2,y2,c,w=2){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+function oval(x,y,rx,ry,fill,stroke,w=1.5){ctx.beginPath();ctx.ellipse(x,y,rx,Math.max(ry,.1),0,0,TAU);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke();}}
+function glow(x,y,r,rgb,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(1,`rgba(${rgb},0)`);ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);}
+function label(t,x,y,tx,ty){return; /* 작은 화면에서는 글씨가 안 읽혀 생략 */if(tx!==undefined){line(x,y-4,tx,ty,"rgba(200,214,232,.5)",1);oval(tx,ty,2.5,2.5,"#c8d6e8");}
+  ctx.font="12px 'Malgun Gothic',sans-serif";ctx.textAlign="center";const w=ctx.measureText(t).width+12;box(x-w/2,y-16,w,20,"rgba(8,14,24,.85)",4);ctx.fillStyle="#e6eef8";ctx.fillText(t,x,y-2);}
+/* 윗면에서 본 것처럼 기울인 웨이퍼 */
+function wafer(x,y,rx,o={}){const ry=rx*(o.k??.28);
+  oval(x,y+4,rx,ry,"#2b3444");oval(x,y,rx,ry,o.fill||grad(x-rx,y-ry,x+rx,y+ry,["#6f7f97","#c3d0e2","#8c9ab2","#aebbd0"]),"#dde6f2",1);
+  if(o.dies){ctx.save();ctx.beginPath();ctx.ellipse(x,y,rx*.93,ry*.93,0,0,TAU);ctx.clip();
+    for(let i=-5;i<5;i++)for(let j=-5;j<5;j++){const n=(j+5)*10+((j&1)?4-i:i+5);box(x+i*rx/5+1,y+j*ry/5+.5,rx/5-2,ry/5-1,n<o.dies?"#3d5a96":"rgba(30,45,75,.35)");}ctx.restore();}}
+/* 옆에서 본 반송 로봇 팔 */
+function arm(bx,by,hx,hy){const mx=(bx+hx)/2,my=Math.min(by,hy)-55;box(bx-22,by,44,24,metal(by,24),5);
+  line(bx,by,mx,my,"#9aa7ba",14);line(mx,my,hx,hy,"#b8c4d6",10);[[bx,by],[mx,my],[hx,hy]].forEach(p=>oval(p[0],p[1],7,7,"#2b3444","#dde6f2"));box(hx-4,hy-2,44,5,"#d7dfea",2);}
+function room(){box(0,0,W,H,grad(0,0,0,H,["#1b2638","#0e1624"]));for(let x=0;x<W;x+=80)line(x,0,x,370,"rgba(255,255,255,.03)",1);
+  box(0,370,W,50,grad(0,370,0,420,["#2a3447","#141c2b"]));for(let x=10;x<W;x+=26)line(x,378,x-14,420,"rgba(255,255,255,.05)",1);}
+function hud(items,t){if(!items.length)return;const h=28+items.length*20;box(W-214,12,202,h,"rgba(5,10,18,.88)",8,"#33425c");
+  ctx.textAlign="left";ctx.font="bold 11px monospace";const bad=items.some(s=>s.wasBreach);
+  oval(W-202,26,4,4,bad?(Math.floor(t*4)%2?"#ff5b4d":"#7a2a25"):"#4fe08a");ctx.fillStyle="#93a7c4";ctx.fillText(bad?"ALARM":"RUN",W-192,30);
+  ctx.font="12px 'Malgun Gothic',sans-serif";items.forEach((s,i)=>{ctx.textAlign="left";ctx.fillStyle="#93a7c4";ctx.fillText(s.label,W-202,50+i*20);
+    ctx.textAlign="right";ctx.fillStyle=s.wasBreach?"#ff8a5c":"#7ef0b4";ctx.fillText(s.value.toFixed(s.value<1?3:1)+" "+s.unit,W-22,50+i*20);});}
+
+/* 확산로: k = 보트 상승(0~1), heat = 가열 정도 */
+function furnace(k,heat,t,gas,dy){
+  box(255,30,250,215,grad(255,0,505,0,["#39445a","#8490a6","#39445a"]),14);
+  box(285,45,190,200,"#10151f",60);
+  for(let i=0;i<8;i++){const c=`rgb(${90+165*heat},${45+90*heat},35)`;[272,472].forEach(x=>box(x,62+i*22,18,13,c,3));}
+  if(heat>.2)glow(380,140,130,"255,120,40",.55*heat);
+  box(298,52,164,196,"rgba(190,220,255,.07)",55,"rgba(200,230,255,.55)");
+  const top=262-150*k+dy;
+  box(330,top+108,100,26,metal(top+108,26),4);for(let i=0;i<4;i++)box(338,top+84+i*6,84,4,"rgba(200,230,255,.35)");
+  line(335,top-6,335,top+108,"rgba(215,235,255,.8)",3);line(425,top-6,425,top+108,"rgba(215,235,255,.8)",3);
+  for(let i=0;i<14;i++)box(337,top+i*6,86,2.5,grad(337,0,423,0,["#657490","#d5e0f0","#657490"]));
+  box(312,top+134,136,12,metal(top+134,12),3);box(372,top+146,16,370-top-146,steel(372,16));
+  if(gas){line(150,60,298,60,"#5f6e88",8);ctx.setLineDash([8,8]);ctx.lineDashOffset=-t*40;line(150,60,298,60,"#6fd3ff",3);ctx.setLineDash([]);
+    for(let i=0;i<30;i++){const u=(t*.35+rnd(i))%1;oval(305+rnd(i+9)*150,65+u*170,2,2,`rgba(111,211,255,${.8*(1-u)})`);}
+    line(462,230,560,230,"#5f6e88",10);}
+}
+/* 식각 챔버 */
+function chamber(t,o={}){
+  box(220,60,330,270,grad(220,0,550,0,["#3b475c","#9aa7bb","#3b475c"]),18);box(242,82,286,225,"#0b101a",10);
+  for(let i=0;i<5;i++){const on=o.rf; [285,485].forEach((x)=>0);oval(310+i*35,70,11,7,null,on?"#ffb45a":"#c98a4b",4);}
+  box(300,86,170,10,metal(86,10),3);box(285,250,200,18,metal(250,18),4);box(335,268,100,40,steel(335,100),2);
+  box(355,330,60,30,metal(330,30),4);
+  if(o.pump){oval(385,345,13,13,"#0b101a","#c9d3df");for(let i=0;i<4;i++){const a=t*14+i*TAU/4;line(385,345,385+11*Math.cos(a),345+11*Math.sin(a),"#c9d3df",2);}
+    line(415,345,520,345,"#5f6e88",12);for(let i=0;i<40;i++){const u=(t*.6+rnd(i))%1;const sx=250+rnd(i+3)*270,sy=100+rnd(i+5)*150;
+      oval(sx+(385-sx)*u,sy+(330-sy)*u,1.8,1.8,`rgba(170,190,220,${(1-u)*(o.density??1)})`);}}
+  if(o.plasma){const f=.85+.15*Math.sin(t*23)*Math.sin(t*7);glow(385,170,150*f,"150,90,255",.65*o.plasma);
+    ctx.save();ctx.globalAlpha=o.plasma*f;oval(385,165,125,42,"rgba(176,130,255,.55)");oval(385,165,85,24,"rgba(225,205,255,.6)");ctx.restore();
+    for(let i=0;i<45;i++){oval(270+rnd(i)*230+Math.sin(t*9+i)*5,135+rnd(i+7)*65+Math.cos(t*11+i)*4,1.5,1.5,"#f1e9ff");}}
+  label("RF 코일",150,62,300,70);label("정전척(ESC)",150,262,290,260);label("터보 펌프",160,348,370,346);
+}
+
+const SIM_SCENES={
+1:[
+ (u,t,f)=>{ /* 초크랄스키 성장로 */
+  box(250,20,270,340,grad(250,0,520,0,["#323d52","#7d8aa1","#323d52"]),40);box(270,60,230,285,"#0d121c",30);
+  const g=seg(u,0,1),wob=f("pull")?Math.sin(t*9)*4:0,surf=270+g*14,cx=385+wob;
+  glow(385,285,140,"255,140,40",.55);
+  box(300,262,170,62,null,14,"#e8d9b8");box(306,surf,158,318-surf,grad(0,surf,0,320,["#ffe08a","#ff8c2a","#d9480f"]),10);oval(385,surf,79,9,"#ffd166");
+  for(let i=0;i<5;i++)[282,478].forEach(x=>box(x,258+i*14,12,9,`rgb(255,${110+40*Math.sin(t*3+i)},50)`,3));
+  box(375,324,20,40,steel(375,20));
+  const bottom=surf,body=130*g,shoulder=bottom-body;
+  line(385,30,cx,shoulder-52,"#cfd8e6",2);box(cx-5,shoulder-52,10,18,"#dfe7f2");box(cx-2.5,shoulder-34,5,18,"#aebbd0");
+  const half=48+Math.sin(t*2)*.6;ctx.beginPath();ctx.moveTo(cx-3,shoulder-16);ctx.lineTo(cx-half,shoulder+12);ctx.lineTo(cx-half,Math.max(shoulder+12,bottom));ctx.lineTo(cx+half,Math.max(shoulder+12,bottom));ctx.lineTo(cx+half,shoulder+12);ctx.lineTo(cx+3,shoulder-16);ctx.closePath();
+  ctx.fillStyle=steel(cx-half,2*half);ctx.fill();
+  for(let i=0;i<4;i++){const x=cx+half*Math.sin(t*2+i*TAU/4);if(Math.cos(t*2+i*TAU/4)>0)line(x,shoulder+14,x,bottom-3,"rgba(255,255,255,.35)",1.5);}
+  oval(cx,bottom,half,7,null,"#fff3c4",3);
+  label("시드 척",170,110,cx-6,shoulder-44);label("잉곳",170,200,cx-40,shoulder+40);label("석영 도가니",150,268,302,280);label("흑연 히터",590,300,485,290);},
+ (u,t,f)=>{ /* 다중 와이어 쏘 */
+  box(130,40,540,320,"#222c3f",14);const down=seg(u,.05,.9)*120,sag=f("tension")?22:5;
+  box(280,30,240,30+down,steel(280,240),4);box(300,60+down,200,18,"#38425a",3);
+  const iy=78+down;box(285,iy,230,74,grad(0,iy,0,iy+74,["#55627a","#d5deec","#7d8ba3","#39445a"]),30);
+  [[230,268],[570,268],[400,345]].forEach(([x,y])=>{oval(x,y,34,34,steel(x-34,68),"#1b2330");for(let i=0;i<3;i++){const a=t*7+i*TAU/3;line(x,y,x+26*Math.cos(a),y+26*Math.sin(a),"#2b3444",4);}});
+  ctx.strokeStyle="#f3d27a";ctx.lineWidth=1.4;
+  for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(230,234+i*2);ctx.quadraticCurveTo(400,234+i*2+sag*(1+Math.sin(t*30+i)*.3),570,234+i*2);ctx.lineTo(400,379-i*2);ctx.closePath();ctx.stroke();}
+  const cut=cl(iy+74-236,0,74);for(let i=1;i<23;i++)line(285+i*10,iy+74-cut,285+i*10,iy+74,"#141c2b",1.6);
+  for(let i=0;i<40;i++){const v=(t*1.6+rnd(i))%1,side=i%2?290:510;oval(side+(i%2?-1:1)*v*50+rnd(i+2)*8,232+v*v*90,1.8,2.6,"rgba(150,220,235,.8)");}
+  [[250,200],[550,200]].forEach(([x,y],i)=>{line(i?620:180,150,x,y,"#8793a5",7);oval(x,y,5,5,"#6fd3ff");});
+  label("가이드 롤러",160,318,215,285);label("슬러리 노즐",160,140,210,170);label("실리콘 잉곳",610,115,500,iy+30);},
+ (u,t,f)=>{ /* CMP 연마기 */
+  box(150,300,500,70,metal(300,70),10);oval(400,292,235,66,"#39445a");oval(400,282,235,66,"#6c5a45","#a58c6c",2);
+  for(let i=0;i<22;i++){const a=t*2.4+i*TAU/22;line(400+80*Math.cos(a),282+22*Math.sin(a),400+225*Math.cos(a),282+63*Math.sin(a),"rgba(255,235,200,.14)",2);}
+  const press=f("pressure")?8:0,y=240+seg(u,0,.18)*18-seg(u,.85,1)*18+press,x=455+Math.sin(t*1.8)*28;
+  box(x-10,70,20,y-110,steel(x-10,20));box(x-45,60,200,26,metal(60,26),8);
+  box(x-72,y-40,144,30,steel(x-72,144),12);oval(x,y-10,72,18,"#2b3444","#c9d3df");wafer(x,y,62,{k:.24});
+  for(let i=0;i<6;i++){const a=t*6+i*TAU/6;oval(x+55*Math.cos(a),y-34+9*Math.sin(a),3,3,"#2b3444");}
+  line(175,160,330,215,"#aeb9ca",9);line(330,215,335,232,"#aeb9ca",7);
+  for(let i=0;i<7;i++){const v=(t*2+i/7)%1;oval(335,234+v*44,3,4,f("slurry")?"#ff9a57":"#e8eef8");}oval(340,282,26+8*Math.sin(t*3),9,"rgba(232,238,248,.6)");
+  label("연마 헤드",610,190,x+50,y-30);label("슬러리 공급",175,135,240,183);label("연마 패드",190,365,230,300);},
+ (u,t,f)=>{ /* 세정 벤치: 약액조 → 헹굼조 → 건조조 */
+  const xs=[190,370,550],names=["약액조","초순수 헹굼조","건조조"],cols=["rgba(120,210,150,.45)","rgba(90,180,255,.42)","rgba(255,190,110,.2)"];
+  box(80,45,640,14,metal(45,14),4);
+  const p=u*3,n=Math.min(2,Math.floor(p)),v=p-n,cx=xs[n]+(n<2?seg(v,.75,1)*180:0),dip=seg(v,0,.2)-seg(v,.55,.75),cy=110+dip*140;
+  box(cx-28,50,56,24,"#c9d3df",5);line(cx,72,cx,cy-30,"#aeb9ca",8);box(cx-55,cy-34,110,8,"#dfe7f2",3);
+  for(let i=0;i<9;i++){const x=cx-44+i*11;oval(x,cy+6,4,34,"#b9c6da","#5b6678",1);}line(cx-52,cy-30,cx-52,cy+34,"#dfe7f2",3);line(cx+52,cy-30,cx+52,cy+34,"#dfe7f2",3);
+  xs.forEach((x,i)=>{const lv=225+Math.sin(t*4+i)*2;box(x-72,lv,144,128,cols[i]);box(x-75,205,150,150,null,8,"rgba(210,235,255,.7)");
+    const few=i===1&&f("rinse");if(i<2)for(let k=0;k<(few?6:28);k++){const q=(t*.7+rnd(k+i*40))%1;oval(x-62+rnd(k+i*9)*124,345-q*(345-lv),2.2,2.2,null,"rgba(255,255,255,.75)",1);}
+    else for(let k=0;k<6;k++){const q=(t*.5+k/6)%1;ctx.strokeStyle=`rgba(255,200,130,${.7*(1-q)})`;ctx.beginPath();ctx.moveTo(x-50+k*20,330);ctx.bezierCurveTo(x-60+k*20,300-q*40,x-35+k*20,280-q*60,x-48+k*20,255-q*80);ctx.stroke();}
+    label(names[i],x,390);});
+  label("반송 로봇",95,110,cx-28,62);},
+ (u,t,f)=>{ /* 표면 검사기 */
+  box(150,280,420,90,metal(280,90),12);box(300,260,130,22,steel(300,130),6);wafer(365,240,140,{k:.33});
+  box(345,40,40,90,steel(345,40),6);box(330,125,70,28,"#2b3444",6,"#8793a5");
+  const sx=365+Math.sin(t*3)*125,sy=205+u*70;const g=grad(365,153,sx,sy,["rgba(255,80,80,.9)","rgba(255,80,80,.2)"]);
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(360,153);ctx.lineTo(370,153);ctx.lineTo(sx+3,sy);ctx.lineTo(sx-3,sy);ctx.fill();glow(sx,sy,22,"255,90,90",.9);
+  box(590,170,185,170,"#05080f",8,"#8793a5");oval(682,250,66,66,"#1d3b4d","#6fd3ff");
+  const n=Math.floor(u*(f("rinse")||f("pressure")?26:9));for(let i=0;i<n;i++){const a=rnd(i)*TAU,r=Math.sqrt(rnd(i+50))*60;oval(682+r*Math.cos(a),250+r*Math.sin(a),2.5,2.5,"#ff6b5c");}
+  line(616,250-66+u*132,748,250-66+u*132,"rgba(111,211,255,.7)",1);label("결함 맵  "+n+"개",682,336);
+  label("레이저 헤드",200,100,330,135);label("회전 스테이지",150,265,300,270);},
+],
+2:[
+ (u,t)=>{furnace(seg(u,.45,.98),.15,t,false,0);const k=seg(u,.05,.4);arm(150,300,330-150*(1-k),312-150*0+0);label("석영 튜브",610,110,462,110);label("웨이퍼 보트",610,240,425,330-150*seg(u,.45,.98));label("반송 로봇",95,230,150,295);},
+ (u,t,f)=>{const h=.15+.85*u;furnace(1,h,t,false,0);
+  box(40,110,170,120,"#05080f",8,"#33425c");ctx.strokeStyle="#ffb45a";ctx.lineWidth=2;ctx.beginPath();const slope=f("ramp")?1.6:1;
+  for(let i=0;i<=40*u;i++){const x=50+i*3.6,y=215-Math.min(90,i*2.4*slope)+(f("ramp")?Math.sin(i)*3:0);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();label("승온 프로파일",125,128);
+  label("히터 "+Math.round(400+600*u)+"℃",610,120,488,120);},
+ (u,t,f)=>{furnace(1,f("furnace")?1:.82,t,true,0);if(f("furnace"))glow(380,140,170,"255,60,30",.35+.2*Math.sin(t*6));
+  box(575,130,200,170,"#05080f",8,"#33425c");const th=6+u*(f("furnace")?52:36)*(f("o2")?.55:1);
+  box(600,215,150,65,grad(600,0,750,0,["#5b6678","#aeb9ca","#5b6678"]));box(600,215-th*.6,150,th,"rgba(80,220,205,.85)");label("SiO₂ 막 성장 (단면)",675,152);
+  label("O₂ 가스",100,66);label("배기",600,222,540,230);},
+ (u,t)=>{const k=1-seg(u,.15,.95);furnace(k,.75*(1-u)+.08,t,false,0);for(let i=0;i<24;i++){const v=(t*.4+rnd(i))%1;line(200+rnd(i+3)*30+v*90,200+rnd(i)*130,214+rnd(i+3)*30+v*90,200+rnd(i)*130,`rgba(150,205,255,${(1-v)*.8})`,2);}label("질소 냉각",140,190);label("보트 하강 "+Math.round((1-k)*100)+"%",610,260,430,262-150*k+80);},
+ (u,t,f)=>{ /* 타원계측기 */
+  box(170,290,460,80,metal(290,80),12);const x=400+Math.sin(u*TAU)*50;wafer(x,278,150,{k:.25,fill:grad(x-150,240,x+150,310,f("furnace")?["#7a4fb5","#d68adf","#e0a15a"]:["#2f8f9d","#63d6c6","#2f7f9d"])});
+  [[210,120,1],[590,120,-1]].forEach(([a,b,d])=>{ctx.save();ctx.translate(a,b);ctx.rotate(d*.6);box(-55,-20,110,40,steel(-55,110),8);ctx.restore();});
+  ctx.setLineDash([10,6]);ctx.lineDashOffset=-t*60;line(250,148,400,275,"#ff5b6b",3);line(400,275,550,148,"#ff5b6b",3);ctx.setLineDash([]);glow(400,275,30,"255,90,110",.9);
+  box(300,40,200,70,"#05080f",8,"#33425c");ctx.fillStyle=f("furnace")?"#ff8a5c":"#7ef0b4";ctx.font="bold 22px monospace";ctx.textAlign="center";ctx.fillText((f("furnace")?106.8:99.6+Math.sin(t*2)*.4).toFixed(1)+" nm",400,84);
+  label("광원(편광기)",150,70,205,115);label("검출기",650,70,595,115);},
+],
+3:[
+ (u,t,f)=>{ /* 스핀 코터 */
+  box(200,230,400,140,metal(230,140),14);oval(400,240,200,48,"#0d121c","#c9d3df",3);box(385,255,30,80,steel(385,30));box(350,238,100,18,steel(350,100),5);
+  const spin=seg(u,.3,.45),R=30+seg(u,.25,.7)*105;wafer(400,222,140,{k:.27});
+  if(u>.2){oval(400,222,R,R*.27,"rgba(232,120,160,.8)");}
+  const speed=(f("spin")?34:22)*spin;for(let i=0;i<3;i++){const a=t*speed+i*TAU/3;ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(400,222,110-i*22,30-i*6,0,a,a+1.3);ctx.stroke();}
+  if(u>.5)for(let i=0;i<20;i++){const v=(t*1.5+rnd(i))%1,a=rnd(i+4)*TAU,r=140+v*60;oval(400+r*Math.cos(a),222+r*.27*Math.sin(a)+v*v*20,2,2,"rgba(232,120,160,.9)");}
+  const ax=seg(u,0,.12)-seg(u,.3,.45),nx=160+240*ax;line(130,100,nx,100,"#aeb9ca",12);line(nx,100,nx,150,"#aeb9ca",9);box(nx-7,148,14,16,"#dfe7f2",3);
+  if(u>.13&&u<.28)line(nx,166,nx,218,"#e8789f",5);
+  label("PR 노즐",110,80);label("스핀 척",170,310,352,247);label("컵(배액)",640,300,585,255);label(Math.round(spin*(f("spin")?3300:3000))+" rpm",400,395);},
+ (u,t,f)=>{ /* 스텝 앤 스캔 노광기 */
+  box(160,20,480,350,"#1a2335",16);box(60,42,120,56,metal(42,56),8);label("ArF 광원",120,30);
+  ctx.fillStyle="rgba(150,110,255,.55)";const dose=f("dose")?.45:.8;line(180,70,400,70,`rgba(150,110,255,${dose})`,12);oval(400,70,20,12,"#c9d3df");
+  const scan=Math.sin(t*5)*22;
+  ctx.globalAlpha=dose*.6;ctx.beginPath();ctx.moveTo(375,76);ctx.lineTo(425,76);ctx.lineTo(455,112);ctx.lineTo(345,112);ctx.fill();ctx.globalAlpha=1;
+  box(300+scan,112,200,14,"#3c4a63",3,"#c9d3df");for(let i=0;i<14;i++)if(rnd(i)>.4)box(315+scan+i*12,115,7,8,"#9fe0ff");
+  box(340,140,120,130,steel(340,120),14);for(let i=0;i<4;i++)oval(400,155+i*32,62-i*3,9,"rgba(130,200,255,.35)","#dfe7f2");
+  const fb=f("focus")?14:0;ctx.globalAlpha=dose*.7;ctx.beginPath();ctx.moveTo(375,270);ctx.lineTo(425,270);ctx.lineTo(405+fb,314);ctx.lineTo(395-fb,314);ctx.fill();ctx.globalAlpha=1;glow(400,314,20+fb,"170,130,255",.95);
+  const n=Math.floor(u*24),col=n%6,row=Math.floor(n/6),sh=f("align")?9:0,off=((row%2?5-col:col)-2.5)*26;
+  box(190,340,420,22,metal(340,22),4);const wx=400-off+sh;box(wx-105,322,210,20,"#38425a",4);wafer(wx,315,105,{k:.24,dies:0});
+  ctx.save();ctx.beginPath();ctx.ellipse(wx,315,97,23,0,0,TAU);ctx.clip();for(let i=0;i<=n;i++){const r=Math.floor(i/6),c=r%2?5-i%6:i%6;box(wx-78+c*26,295+r*10,23,8,"rgba(170,130,255,.75)");}ctx.restore();
+  label("레티클(마스크)",150,135,305+scan,119);label("투영 렌즈",150,210,338,210);label("웨이퍼 스테이지",140,315,wx-100,325);label("샷 "+(n+1)+" / 24",400,395);},
+ (u,t,f)=>{ /* 현상기 */
+  box(200,240,400,130,metal(240,130),14);oval(400,250,200,48,"#0d121c","#c9d3df",3);box(385,265,30,75,steel(385,30));wafer(400,232,145,{k:.27,fill:"#b9748f"});
+  ctx.save();ctx.globalAlpha=seg(u,.3,.75);for(let i=-4;i<=4;i++)for(let j=-2;j<=2;j++)if(Math.abs(i)+Math.abs(j)<6){for(let k=0;k<3;k++)box(400+i*28-10+k*8,232+j*12-4,4,9,"#8fe3d6");}ctx.restore();
+  if(u<.3)oval(400,232,30+u*380,(30+u*380)*.27,"rgba(150,210,255,.45)");
+  const nx=260+Math.sin(t*2)*30+seg(u,0,.6)*140;line(150,95,nx,110,"#aeb9ca",12);box(nx-35,110,70,16,f("devtemp")?"#ff9a57":"#dfe7f2",4);
+  if(u<.6)for(let i=0;i<26;i++){const v=(t*2.4+rnd(i))%1;line(nx-30+rnd(i+1)*60,128+v*85,nx-30+rnd(i+1)*60,135+v*85,"rgba(150,210,255,.85)",2);}
+  if(u>.75)for(let i=0;i<14;i++){const a=t*20+i*TAU/14;oval(400+165*Math.cos(a),232+45*Math.sin(a),2,2,"#9fd6ff");}
+  label(u<.6?"현상액 분사":u<.75?"퍼들(정지)":"회전 건조",400,395);label("현상액 노즐",110,75);},
+ (u,t,f)=>{ /* 오버레이 계측 */
+  box(130,290,400,80,metal(290,80),12);const mx=Math.floor(u*4),x=330+[-50,40,-20,60][mx]*1;box(x-100,268,200,20,steel(x-100,200),5);wafer(x,255,135,{k:.27,dies:100});
+  box(305,40,60,140,steel(305,60),10);box(317,178,36,30,"#2b3444",6,"#8793a5");ctx.fillStyle="rgba(120,230,255,.28)";ctx.beginPath();ctx.moveTo(322,208);ctx.lineTo(348,208);ctx.lineTo(337,252);ctx.lineTo(333,252);ctx.fill();glow(335,252,16,"120,230,255",.9);
+  box(560,150,215,200,"#05080f",8,"#8793a5");const d=f("align")?22:3+Math.sin(t*3);
+  ctx.strokeStyle="#6fd3ff";ctx.lineWidth=7;ctx.strokeRect(612,200,110,110);ctx.strokeStyle=f("align")?"#ff8a5c":"#7ef0b4";ctx.strokeRect(642+d,230+d*.6,50,50);
+  label("오버레이 마크 (위치 "+(mx+1)+"/4)",667,172);label("오차 "+(f("align")?"11.6":"2.4")+" nm",667,340);label("광학 현미경",180,80,305,100);},
+],
+4:[
+ (u,t)=>{chamber(t,{});const k=seg(u,.1,.5)-seg(u,.68,.95);box(214,188,30,62,u<.08||u>.96?"#9aa7bb":"#0b101a");
+  const hx=80+290*k,hy=242-seg(u,.55,.68)*-6;arm(75,300,Math.min(hx,345),236);if(u<.6)wafer(Math.min(hx,345)+40,232,44+28*seg(u,.1,.5),{k:.12});else wafer(385,244,72,{k:.12});
+  label("게이트 밸브",150,170,228,195);label("진공 반송 로봇",90,355);},
+ (u,t,f)=>{chamber(t,{pump:true,density:1-u});wafer(385,244,72,{k:.12});const p=f("vac")?28+Math.sin(t*5)*3:760*Math.pow(1-u,4)+20;
+  box(590,170,150,80,"#05080f",8,"#33425c");ctx.fillStyle=f("vac")?"#ff8a5c":"#7ef0b4";ctx.font="bold 24px monospace";ctx.textAlign="center";ctx.fillText(p.toFixed(0)+" mTorr",665,220);label("챔버 압력",665,188);},
+ (u,t,f)=>{chamber(t,{pump:true,density:.2,rf:true,plasma:seg(u,.25,.5)*(f("rf")?.45+.35*Math.abs(Math.sin(t*13)):1)});wafer(385,244,72,{k:.12});
+  line(150,110,242,110,"#5f6e88",9);ctx.setLineDash([8,8]);ctx.lineDashOffset=-t*50;line(150,110,242,110,"#6fd3ff",3);ctx.setLineDash([]);
+  for(let i=0;i<20;i++){const v=(t*.8+rnd(i))%1;oval(245+v*(60+rnd(i)*180),110+v*rnd(i+2)*80,2,2,"#6fd3ff");}label("식각 가스",120,95);},
+ (u,t,f)=>{chamber(t,{pump:true,density:.2,rf:true,plasma:f("rf")?.55:1});wafer(385,244,72,{k:.12});
+  const speed=(f("rf")?18:45)*(f("etchgas")?.5:1);for(let i=0;i<34;i++){const v=(t*speed/30+rnd(i))%1,x=318+rnd(i+11)*134;line(x,190+v*50,x,198+v*50,"#ffd27a",2);oval(x,200+v*50,2,2,"#fff");}
+  box(575,110,200,210,"#05080f",8,"#8793a5");const d=cl(u*(f("rf")||f("etchgas")?.65:1.05))*60+(f("etchtime")?u*22:0);
+  box(595,250,160,55,"#8c98a9");box(595,190,160,60,"#2ec4b6");[595,655,715].forEach(x=>box(x,170,40,20,"#e8a6b8"));[635,695].forEach(x=>box(x,190,20,d,"#05080f"));
+  label("단면 (전자현미경 모식)",675,135);label("이온 충돌",150,190,320,205);},
+ (u,t,f)=>{ /* 종료점 검출 → 배출 */
+  chamber(t,{pump:true,density:.15,plasma:1-seg(u,.35,.55)});const out=seg(u,.6,.95);box(214,188,30,62,out>0?"#0b101a":"#9aa7bb");
+  if(out>0){const x=385-280*out;arm(75,300,x-40,236);wafer(x,232,72-20*out,{k:.12});}else wafer(385,244,72,{k:.12});
+  line(528,150,600,150,"#aeb9ca",10);ctx.setLineDash([4,6]);line(528,150,440,200,"rgba(120,230,255,.8)",2);ctx.setLineDash([]);
+  box(575,170,200,130,"#05080f",8,"#33425c");ctx.strokeStyle="#7ef0b4";ctx.lineWidth=2;ctx.beginPath();const late=f("etchtime")?.12:0;
+  for(let i=0;i<=170*cl(u/.55);i+=2){const q=i/170,y=215+seg(q,.6+late,.78+late)*60+Math.sin(i*.7)*2;i?ctx.lineTo(590+i,y):ctx.moveTo(590+i,y);}ctx.stroke();
+  label("발광 신호(EPD)",675,192);if(u>.45)label("종료점 검출 · RF OFF",675,325);label("광 센서",665,140,600,150);},
+],
+};
+
+function drawSim(now){
+  requestAnimationFrame(drawSim);
+  const dt=Math.min(.05,(now-(lastNow||now))/1000);lastNow=now;
+  if(running)simT+=dt*(speedMs<1000?2:1);
+  const fault=key=>active.signals.some(s=>s.key===key&&(s.fault||s.wasBreach));
+  document.querySelectorAll("#pipeline canvas").forEach((c,i)=>{
+    ctx=c.getContext("2d");ctx.setTransform(.5,0,0,.5,0,0);
+    ctx.save();room();SIM_SCENES[active.id][i]((simT%6)/6,simT,fault);ctx.restore();
+  });
+}
+const SIM_TEXT={
+ 1:["단결정 성장로: 녹인 실리콘에서 시드를 돌리며 끌어올립니다.","다중 와이어 쏘: 빠르게 도는 와이어 사이로 잉곳을 내려 자릅니다.","CMP 연마기: 돌아가는 패드에 웨이퍼를 눌러 갈아냅니다.","세정 벤치: 로봇이 카세트를 약액조·헹굼조·건조조로 옮깁니다.","표면 검사기: 레이저로 훑어 결함 위치를 지도에 찍습니다."],
+ 2:["로봇이 웨이퍼를 보트에 싣고 확산로로 올립니다.","히터가 정해진 속도로 온도를 올립니다.","산소를 흘려 고온에서 산화막을 키웁니다.","질소를 흘리며 보트를 천천히 내립니다.","타원계측기: 비스듬히 쏜 빛의 반사로 막 두께를 잽니다."],
+ 3:["스핀 코터: 감광액을 떨어뜨리고 고속 회전해 얇게 폅니다.","노광기: 레티클과 스테이지가 움직이며 칸(샷)마다 무늬를 찍습니다.","현상기: 현상액을 뿌려 무늬를 드러내고 회전 건조합니다.","오버레이 계측기: 위아래 층 마크가 얼마나 어긋났는지 잽니다."],
+ 4:["진공 로봇이 웨이퍼를 챔버의 척에 올립니다.","펌프가 챔버의 공기를 빼냅니다.","가스를 넣고 RF 전력을 걸어 플라즈마를 켭니다.","이온이 웨이퍼로 곧게 떨어지며 막을 깎습니다.","빛의 변화로 종료점을 찾아 멈추고 웨이퍼를 꺼냅니다."],
+};
+
+function render(){
+  renderNav(); renderHead(); renderPipeline(); renderStudy(); renderSignals(); renderTrend(); renderTable(); renderAlerts(); renderSpecs();
+}
+
+function startLoop(){
+  if (tickHandle) clearInterval(tickHandle);
+  if (running) tickHandle = setInterval(tick, speedMs);
+}
+
+document.getElementById("btnPause").addEventListener("click", (e)=>{
+  running = !running;
+  e.target.textContent = running ? "⏸ 일시정지" : "▶ 재생";
+  document.body.classList.toggle("paused", !running);
+  startLoop();
+});
+document.getElementById("btnSpeed").addEventListener("click", (e)=>{
+  speedMs = speedMs===1000 ? 250 : 1000;
+  e.target.textContent = speedMs===1000 ? "▶ 보통(1배)" : "⏩ 빠르게(4배)";
+  startLoop();
+});
+document.getElementById("btnReset").addEventListener("click", ()=>{
+  factoryMinutes = 0; alerts.length = 0; pinned = null;
+  for(const p of procs){
+    p.lotSeq = 0; p.history = []; p.stats = {total:0, good:0};
+    for(const s of p.signals){ s.value=s.base; s.history=Array(40).fill(s.base); s.wasBreach=false; s.fault=null; }
+    startLot(p);
+  }
+  render();
+});
+
+startLoop();
+render();
+requestAnimationFrame(drawSim);
+</script>
+</body>
+</html>

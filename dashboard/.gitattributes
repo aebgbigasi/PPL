@@ -1,0 +1,2 @@
+# 마이그레이션은 내용이 바뀌면 안 되므로 줄바꿈을 고정한다
+prisma/migrations/** text eol=lf

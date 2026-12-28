@@ -1,0 +1,52 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { Line } from "@/lib/mock";
+import { useDashboardStore } from "@/lib/store";
+
+export default function Sidebar({ lines }: { lines: Pick<Line, "id" | "name">[] }) {
+  const pathname = usePathname();
+  const selectLine = useDashboardStore((s) => s.selectLine);
+
+  const item = (href: string, active: boolean) =>
+    `block rounded-lg px-4 py-2 ${active ? "bg-accent/15 font-bold text-accent" : "text-muted hover:bg-panel hover:text-foreground"}`;
+
+  return (
+    <aside className="flex w-56 shrink-0 flex-col gap-6 border-r border-line p-6">
+      <p className="text-lg font-bold">공정 대시보드</p>
+
+      <nav className="flex flex-col gap-1">
+        <Link href="/dashboard" className={item("/dashboard", pathname === "/dashboard")} onClick={() => selectLine(null)}>
+          전체 현황
+        </Link>
+        <Link href="/dashboard#inspection" className={item("/dashboard#inspection", false)} onClick={() => selectLine(null)}>
+          공정 1~4 검사
+        </Link>
+        {/* public/fab.html: 모의 데이터로 움직이는 정적 페이지 */}
+        <a href="/fab.html" className={item("/fab.html", false)}>
+          설비 시뮬레이션
+        </a>
+      </nav>
+
+      <nav className="flex flex-col gap-1">
+        <p className="px-4 text-xs text-muted">라인</p>
+        {lines.map((line) => {
+          const href = `/dashboard/lines/${line.id}`;
+          return (
+            <Link key={line.id} href={href} className={item(href, pathname === href)} onClick={() => selectLine(line.id)}>
+              {line.name}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <nav className="flex flex-col gap-1">
+        <p className="px-4 text-xs text-muted">관리</p>
+        <Link href="/dashboard/equipment" className={item("/dashboard/equipment", pathname === "/dashboard/equipment")}>
+          설비 관리
+        </Link>
+      </nav>
+    </aside>
+  );
+}

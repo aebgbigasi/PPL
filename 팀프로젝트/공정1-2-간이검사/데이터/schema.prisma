@@ -1,0 +1,45 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  importFileExtension = "ts"
+}
+
+// Prisma 7: 접속 주소는 prisma.config.ts(명령어)와 lib/db.ts(앱)에서 넘긴다
+datasource db {
+  provider = "postgresql"
+}
+
+// 공정 라인
+model Line {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  yield Float // 수율 (%)
+  temp  Float // 온도 (℃)
+}
+
+// 공정 1·2에서 관리하는 항목과 정상 범위. 기준이 바뀌면 코드가 아니라 이 표를 고친다
+model ProcessSpec {
+  id       Int              @id @default(autoincrement())
+  process  Int // 공정 번호 (1 웨이퍼 제조, 2 산화)
+  key      String           @unique
+  label    String
+  unit     String
+  role     String // signal: 불량 이전 신호, result: 불량 측정값
+  cycle    String // 기록 주기
+  min      Float? // 정상 범위 아래쪽 (없으면 제한 없음)
+  max      Float? // 정상 범위 위쪽
+  owner    String // 기준을 정하는 사람
+  readings ProcessReading[]
+}
+
+// 항목별 측정값
+model ProcessReading {
+  id     Int         @id @default(autoincrement())
+  spec   ProcessSpec @relation(fields: [specId], references: [id], onDelete: Cascade)
+  specId Int
+  seq    Int // 측정 순서
+  label  String // 측정 시각, 웨이퍼 번호, 배치 번호
+  value  Float
+
+  @@unique([specId, seq])
+}

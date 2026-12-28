@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공정 1·2 간이 검사 준비 가이드</title>
+<meta name="claude:search" content="반도체 공정 1(웨이퍼 제조)·공정 2(산화) 강의를 바탕으로, 팀 프로젝트의 간이 검사 기준인 공정 조사·데이터 연결·화면 동작 세 항목을 공정별로 정리한 한국어 가이드 페이지입니다. 각 공정의 하는 일과 설비, 고른 불량, 그 불량과 이어지는 데이터 항목, DB 데이터를 보여 주는 화면 예시를 눌러 볼 수 있습니다. 밝은 배경의 강의 노트 스타일입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: process switcher up top, then three numbered checkpoints per process, last one interactive */
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --ink: #101a2c;
+  --muted: #55627a;
+  --line: #dfe4ec;
+  --accent: #0f766e;
+  --accent-soft: #e0f4f1;
+  --warn: #d9480f;
+  --warn-soft: #fdece3;
+  --ok: #2f8f4e;
+  --font-display: "Noto Sans KR", system-ui, sans-serif;
+  --font-body: "Noto Sans KR", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1626; --surface: #16213a; --ink: #eaf0fa; --muted: #9fb0cc; --line: #26344f;
+    --accent: #3cc7b8; --accent-soft: #153a40; --warn: #ff9a62; --warn-soft: #3a2218; --ok: #6bd08a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1626; --surface: #16213a; --ink: #eaf0fa; --muted: #9fb0cc; --line: #26344f;
+  --accent: #3cc7b8; --accent-soft: #153a40; --warn: #ff9a62; --warn-soft: #3a2218; --ok: #6bd08a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); line-height: 1.7; font-size: 16px;
+  word-break: keep-all;
+}
+.wrap { max-width: 920px; margin: 0 auto; padding: 40px 20px 80px; }
+header { padding: 8px 0 24px; border-bottom: 1px solid var(--line); margin-bottom: 28px; }
+.kicker { color: var(--accent); font-weight: 700; font-size: 14px; letter-spacing: .02em; margin: 0 0 8px; }
+h1 { font-family: var(--font-display); font-weight: 900; font-size: clamp(26px, 4.6vw, 38px); line-height: 1.28; margin: 0 0 12px; text-wrap: balance; }
+.lede { color: var(--muted); margin: 0 0 18px; max-width: 64ch; }
+.source-table { width: 100%; border-collapse: collapse; font-size: 13.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.source-table th { text-align: left; background: var(--ink); color: var(--bg); padding: 8px 12px; font-weight: 700; }
+.source-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.source-table tr:last-child td { border-bottom: 0; }
+
+.switcher { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 14px 0; margin: 0 0 32px; border-bottom: 1px solid var(--line); }
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.tabs button { font: inherit; font-weight: 700; font-size: 15px; padding: 10px 22px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--accent); color: #fff; }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.proc-panel[hidden] { display: none; }
+
+.proc-intro { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 36px; }
+.proc-intro h2 { font-weight: 900; font-size: clamp(22px, 3.8vw, 28px); margin: 0; text-wrap: balance; }
+.flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13.5px; font-weight: 700; }
+.flow span.step { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; }
+.flow span.arr { color: var(--accent); }
+.equip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.equip { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.equip .name { font-weight: 700; font-size: 14px; }
+.equip .role { color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+.check-step { margin-bottom: 44px; scroll-margin-top: 84px; }
+.step-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 16px; }
+.step-num { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-weight: 900; font-size: 18px; display: grid; place-items: center; }
+.step-head h3 { margin: 0 0 4px; font-size: clamp(18px, 2.8vw, 21px); }
+.step-head p { margin: 0; color: var(--muted); font-size: 14px; max-width: 60ch; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+.card + .card { margin-top: 12px; }
+.card h4 { margin: 0 0 8px; font-size: 15px; }
+.card p { margin: 0 0 8px; }
+.card ul { margin: 6px 0 0; padding-left: 20px; }
+.card li { margin: 4px 0; }
+.defect-pick { display: inline-flex; align-items: center; gap: 8px; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 4px 14px; font-weight: 700; font-size: 13.5px; margin-bottom: 10px; }
+
+.link-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.link-box { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.link-box .lbl { font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 6px; }
+.link-box .val { font-size: 14px; }
+.link-arrow { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 20px; }
+@media (max-width: 640px) { .link-arrow { transform: rotate(90deg); } }
+
+.tablewrap { overflow-x: auto; }
+table.data-items { border-collapse: collapse; width: 100%; min-width: 480px; font-size: 14px; margin-top: 4px; }
+table.data-items th { text-align: left; background: var(--ink); color: var(--bg); padding: 9px 12px; font-weight: 700; }
+table.data-items td { padding: 9px 12px; border-bottom: 1px solid var(--line); }
+
+.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; }
+.panel-head h4 { margin: 0; font-size: 15px; }
+.toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.toggle button { font: inherit; font-size: 13px; font-weight: 700; padding: 6px 14px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggle button[aria-pressed="true"].is-ok { background: var(--ok); color: #fff; }
+.toggle button[aria-pressed="true"].is-bad { background: var(--warn); color: #fff; }
+
+.mock { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: var(--bg); display: grid; gap: 14px; }
+.mock-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
+.mock-head .url { font-family: var(--font-mono); font-size: 12.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; }
+.banner { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border-left: 5px solid var(--ok); background: var(--surface); }
+.banner.bad { border-left-color: var(--warn); background: var(--warn-soft); }
+.banner strong { display: block; }
+.banner .meta { font-size: 13px; color: var(--muted); }
+.gauge { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.gauge .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.gauge .val { font-family: var(--font-mono); font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.bar { position: relative; height: 12px; border-radius: 999px; background: var(--line); margin: 14px 0 6px; }
+.bar .range { position: absolute; top: 0; bottom: 0; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 999px; }
+.bar .dot { position: absolute; top: -4px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--ok); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--line); transition: left .25s; }
+.bar .dot.bad { background: var(--warn); }
+.scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.db-rows { font-family: var(--font-mono); font-size: 12.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; color: var(--muted); overflow-x: auto; white-space: pre; }
+
+.check-summary { margin-top: 56px; }
+.check-summary h2 { font-weight: 900; font-size: clamp(22px, 3.8vw, 28px); margin: 0 0 6px; }
+.check-summary .sub { color: var(--muted); margin: 0 0 20px; max-width: 64ch; }
+.tablewrap table.summary { width: 100%; }
+table.summary th { text-align: left; background: var(--ink); color: var(--bg); padding: 10px 12px; font-weight: 700; }
+table.summary td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
+table.summary td.k { font-weight: 700; white-space: nowrap; }
+.verdict { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
+.verdict > div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.verdict h3 { margin: 0 0 6px; font-size: 15px; }
+.verdict p { margin: 0; color: var(--muted); font-size: 14px; }
+
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 40px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="kicker">풀스택 특강 · 3차시 · 2026.12.23</p>
+    <h1>공정 1·2 간이 검사 준비 가이드</h1>
+    <p class="lede">반도체 공정 Ⅰ(웨이퍼 제조와 산화) 전체 내용을 바탕으로, 18번 슬라이드의 간이 검사 세 항목 — <strong>① 공정 조사 · ② 데이터 연결 · ③ 화면 동작</strong> — 을 공정별로 어떻게 채우면 되는지 정리했습니다.</p>
+    <div class="tablewrap">
+      <table class="source-table">
+        <thead><tr><th>확인 항목</th><th>검사 기준 (18번 슬라이드 원문)</th></tr></thead>
+        <tbody>
+          <tr><td>1. 공정 조사</td><td>공정이 하는 일과 불량 1가지 설명, 참고한 자료 제시</td></tr>
+          <tr><td>2. 데이터 연결</td><td>고른 불량과 화면에 넣은 데이터가 어떻게 이어지는지 설명</td></tr>
+          <tr><td>3. 화면 동작</td><td>배포 주소에서 열리고, DB의 데이터가 표시됨</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </header>
+
+  <div class="switcher">
+    <div class="tabs" role="tablist" aria-label="공정 선택">
+      <button role="tab" id="tab-p1" aria-selected="true" aria-controls="panel-p1" data-p="p1">공정 1 · 웨이퍼 제조</button>
+      <button role="tab" id="tab-p2" aria-selected="false" aria-controls="panel-p2" data-p="p2">공정 2 · 산화</button>
+    </div>
+  </div>
+
+  <section id="panel-p1" class="proc-panel" role="tabpanel" aria-labelledby="tab-p1">
+    <div class="proc-intro">
+      <h2>공정 1 · 웨이퍼 제조 (Wafer Manufacturing)</h2>
+      <div class="flow" aria-label="웨이퍼 제조 흐름">
+        <span class="step">규사(모래)</span><span class="arr">→</span>
+        <span class="step">정제·고순도 실리콘</span><span class="arr">→</span>
+        <span class="step">CZ법 단결정 성장(잉곳)</span><span class="arr">→</span>
+        <span class="step">절단</span><span class="arr">→</span>
+        <span class="step">연마</span><span class="arr">→</span>
+        <span class="step">세정</span><span class="arr">→</span>
+        <span class="step">검사</span>
+      </div>
+      <div class="equip-grid">
+        <div class="equip"><div class="name">단결정 성장로</div><div class="role">실리콘을 녹이고 끌어올림</div></div>
+        <div class="equip"><div class="name">와이어 쏘</div><div class="role">잉곳을 얇게 자름</div></div>
+        <div class="equip"><div class="name">연마 장비</div><div class="role">표면을 평평하고 매끈하게</div></div>
+        <div class="equip"><div class="name">세정 장비</div><div class="role">약품·초순수로 오염 제거</div></div>
+        <div class="equip"><div class="name">검사 장비</div><div class="role">모양·표면 이상 확인</div></div>
+      </div>
+    </div>
+
+    <div class="check-step" id="p1-step1">
+      <div class="step-head">
+        <div class="step-num">1</div>
+        <div><h3>공정 조사: 공정이 하는 일 + 불량 1가지</h3><p>공정이 무엇을 하는지와, 그중 고른 불량 1가지를 설명합니다. 참고 자료는 강의 슬라이드 6~10번(1.1~1.5)입니다.</p></div>
+      </div>
+      <div class="card">
+        <p><strong>공정이 하는 일:</strong> 규사(모래)에서 산소·불순물을 제거해 순도 99.999999999%의 고순도 실리콘을 만들고, 초크랄스키(CZ)법으로 돌리면서 끌어올려 원자가 한 방향으로 줄 선 단결정 잉곳을 성장시킵니다. 이 잉곳을 다이아몬드 와이어로 얇게 잘라(절단), 거울처럼 매끈하게 갈고(연마), 먼지와 오염을 씻어낸 뒤(세정), 검사를 통과한 것만 다음 공정으로 보냅니다.</p>
+        <div class="defect-pick">고른 불량: 표면 결함 (파티클·긁힘·얼룩)</div>
+        <p>웨이퍼 1장에 칩 수백 개가 함께 만들어지므로, 이 단계의 표면 결함은 이후 모든 공정에 영향을 줍니다. 세정이 불완전하거나 연마 중 이물질이 끼면 표면에 먼지(파티클), 긁힘, 얼룩이 남습니다.</p>
+        <p class="src" style="color:var(--muted);font-size:13px;margin:0;">참고 자료: 강의 슬라이드 6(1.1 원재료) · 7(1.2 단결정 성장) · 8(1.3 웨이퍼 가공) · 9(1.4 주요 설비) · 10(1.5 불량 유형)</p>
+      </div>
+    </div>
+
+    <div class="check-step" id="p1-step2">
+      <div class="step-head">
+        <div class="step-num">2</div>
+        <div><h3>데이터 연결: 고른 불량과 화면 데이터의 연결</h3><p>표면 결함은 세정·검사 단계에서 생기므로, 그 단계의 공정 조건과 검사 결과를 데이터로 남겨 연결합니다.</p></div>
+      </div>
+      <div class="card">
+        <div class="link-grid">
+          <div class="link-box"><div class="lbl">신호 (원인)</div><div class="val">세정 장비 약품 농도·온도, 검사 장비의 파티클 카운트</div></div>
+          <div class="link-arrow">→</div>
+          <div class="link-box"><div class="lbl">기록 단위</div><div class="val">검사 장비는 웨이퍼 단위(1장당 1건), 세정 조건은 시간 단위로 기록</div></div>
+          <div class="link-arrow">→</div>
+          <div class="link-box"><div class="lbl">화면에 쓰는 값</div><div class="val">파티클 개수가 기준치를 넘으면 해당 웨이퍼를 바로 표시</div></div>
+        </div>
+        <h4 style="margin-top:18px;">DB에 저장하는 데이터 항목 (예시)</h4>
+        <div class="tablewrap">
+          <table class="data-items">
+            <thead><tr><th>항목</th><th>설명</th></tr></thead>
+            <tbody>
+              <tr><td>wafer_id</td><td>검사한 웨이퍼 고유 번호</td></tr>
+              <tr><td>inspected_at</td><td>검사 장비가 측정한 시각</td></tr>
+              <tr><td>particle_count</td><td>표면에서 검출된 파티클 개수</td></tr>
+              <tr><td>threshold</td><td>정상으로 보는 파티클 개수 상한 (예시 기준)</td></tr>
+              <tr><td>result</td><td>판정 (정상 / 기준 이탈)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin-top:10px;">즉 "표면 결함"이라는 불량 하나를 고르고, 그 불량을 미리 알 수 있는 숫자(파티클 개수)를 DB 항목으로 만들어, 화면에서 그 숫자와 판정을 그대로 보여주는 것이 데이터 연결입니다.</p>
+      </div>
+    </div>
+
+    <div class="check-step" id="p1-step3">
+      <div class="step-head">
+        <div class="step-num">3</div>
+        <div><h3>화면 동작: 배포 주소에서 열리고 DB 데이터가 표시됨</h3><p>아래는 그런 화면이 실제로 어떻게 보일지 보여주는 예시입니다. 버튼을 눌러 정상 값과 기준을 벗어난 값일 때 화면이 어떻게 달라지는지 확인해 보세요.</p></div>
+      </div>
+      <div class="card">
+        <div class="panel-head">
+          <h4>현장 관리자 화면 예시 — 검사 장비 DB 연동</h4>
+          <div class="toggle" role="group" aria-label="측정 상태">
+            <button class="is-ok" id="p1-ok" aria-pressed="true" type="button">정상 데이터</button>
+            <button class="is-bad" id="p1-bad" aria-pressed="false" type="button">기준 이탈 데이터</button>
+          </div>
+        </div>
+        <div class="mock">
+          <div class="mock-head"><span>배포 주소에서 열람 중</span><span class="url">your-app.vercel.app/p1</span></div>
+          <div class="banner" id="p1-banner">
+            <div><strong id="p1-b-title"></strong><span class="meta" id="p1-b-meta"></span></div>
+          </div>
+          <div class="gauge">
+            <div class="row"><span>파티클 개수 (개)</span><span class="val" id="p1-g-val"></span></div>
+            <div class="bar" aria-hidden="true"><div class="range" id="p1-g-range"></div><div class="dot" id="p1-g-dot"></div></div>
+            <div class="scale"><span id="p1-s-min"></span><span id="p1-s-range"></span><span id="p1-s-max"></span></div>
+          </div>
+          <div class="db-rows" id="p1-db"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-p2" class="proc-panel" role="tabpanel" aria-labelledby="tab-p2" hidden>
+    <div class="proc-intro">
+      <h2>공정 2 · 산화 (Oxidation)</h2>
+      <div class="flow" aria-label="산화 흐름">
+        <span class="step">산소 공급</span><span class="arr">→</span>
+        <span class="step">표면 반응</span><span class="arr">→</span>
+        <span class="step">산화막(SiO₂) 성장</span><span class="arr">→</span>
+        <span class="step">건식/습식 선택</span><span class="arr">→</span>
+        <span class="step">측정</span>
+      </div>
+      <div class="equip-grid">
+        <div class="equip"><div class="name">확산로 (Furnace)</div><div class="role">넣기 → 데우기 → 산화 → 식히기 → 측정</div></div>
+        <div class="equip"><div class="name">건식 산화</div><div class="role">산소(O₂), 느림, 얇고 촘촘한 막</div></div>
+        <div class="equip"><div class="name">습식 산화</div><div class="role">수증기(H₂O), 빠름, 두꺼운 막</div></div>
+      </div>
+    </div>
+
+    <div class="check-step" id="p2-step1">
+      <div class="step-head">
+        <div class="step-num">1</div>
+        <div><h3>공정 조사: 공정이 하는 일 + 불량 1가지</h3><p>공정이 무엇을 하는지와, 그중 고른 불량 1가지를 설명합니다. 참고 자료는 강의 슬라이드 12~16번(2.1~2.5)입니다.</p></div>
+      </div>
+      <div class="card">
+        <p><strong>공정이 하는 일:</strong> 뜨겁게 달군 웨이퍼에 산소(건식) 또는 수증기(습식)를 흘려, 표면의 실리콘 자체를 산소와 결합시켜 SiO₂ 산화막으로 바꿉니다. 이 막은 오염·긁힘을 막는 보호막, 전기가 옆으로 새지 않게 막는 절연막, 덮인 곳은 막고 열린 곳만 가공되게 하는 가림막(마스크) 역할을 합니다. 여러 장을 한 번에 넣는 확산로(Furnace)에서 넣기 → 데우기 → 산화 → 식히기 → 측정 순서로 진행합니다.</p>
+        <div class="defect-pick">고른 불량: 두께 불량 (목표보다 두껍거나 얇음)</div>
+        <p>확산로는 온도와 가스 흐름으로 막 두께를 조절하므로, 온도나 가스 유량이 흔들리면 산화막이 목표보다 두껍거나 얇게 자랍니다. 한 번에 여러 장을 처리하므로 관 안의 위치에 따라 결과가 달라질 수도 있습니다(균일도 불량과도 연결).</p>
+        <p class="src" style="color:var(--muted);font-size:13px;margin:0;">참고 자료: 강의 슬라이드 12(2.1 산화의 원리) · 13(2.2 산화막의 역할) · 14(2.3 건식·습식 산화) · 15(2.4 확산로) · 16(2.5 불량 유형)</p>
+      </div>
+    </div>
+
+    <div class="check-step" id="p2-step2">
+      <div class="step-head">
+        <div class="step-num">2</div>
+        <div><h3>데이터 연결: 고른 불량과 화면 데이터의 연결</h3><p>두께 불량은 확산로의 공정 조건에서 비롯되므로, 그 조건과 측정 결과를 데이터로 남겨 연결합니다.</p></div>
+      </div>
+      <div class="card">
+        <div class="link-grid">
+          <div class="link-box"><div class="lbl">신호 (원인)</div><div class="val">확산로 온도, 산소·수증기 유량, 산화 처리 시간</div></div>
+          <div class="link-arrow">→</div>
+          <div class="link-box"><div class="lbl">기록 단위</div><div class="val">확산로 조건은 시간 단위, 산화막 두께 측정값은 웨이퍼 단위</div></div>
+          <div class="link-arrow">→</div>
+          <div class="link-box"><div class="lbl">화면에 쓰는 값</div><div class="val">측정 두께가 목표 범위를 벗어나면 해당 웨이퍼·배치를 바로 표시</div></div>
+        </div>
+        <h4 style="margin-top:18px;">DB에 저장하는 데이터 항목 (예시)</h4>
+        <div class="tablewrap">
+          <table class="data-items">
+            <thead><tr><th>항목</th><th>설명</th></tr></thead>
+            <tbody>
+              <tr><td>batch_id</td><td>확산로에 함께 넣은 배치 번호</td></tr>
+              <tr><td>furnace_temp</td><td>산화 진행 중 확산로 온도</td></tr>
+              <tr><td>measured_thickness</td><td>측정 장비가 잰 산화막 두께</td></tr>
+              <tr><td>target_thickness</td><td>목표 두께 (예시 기준)</td></tr>
+              <tr><td>result</td><td>판정 (정상 / 기준 이탈)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="margin-top:10px;">즉 "두께 불량"이라는 불량 하나를 고르고, 그 불량을 미리 알 수 있는 숫자(확산로 온도, 측정 두께)를 DB 항목으로 만들어, 화면에서 목표 두께와 비교해 보여주는 것이 데이터 연결입니다.</p>
+      </div>
+    </div>
+
+    <div class="check-step" id="p2-step3">
+      <div class="step-head">
+        <div class="step-num">3</div>
+        <div><h3>화면 동작: 배포 주소에서 열리고 DB 데이터가 표시됨</h3><p>아래는 그런 화면이 실제로 어떻게 보일지 보여주는 예시입니다. 버튼을 눌러 정상 값과 기준을 벗어난 값일 때 화면이 어떻게 달라지는지 확인해 보세요.</p></div>
+      </div>
+      <div class="card">
+        <div class="panel-head">
+          <h4>현장 관리자 화면 예시 — 확산로 DB 연동</h4>
+          <div class="toggle" role="group" aria-label="측정 상태">
+            <button class="is-ok" id="p2-ok" aria-pressed="true" type="button">정상 데이터</button>
+            <button class="is-bad" id="p2-bad" aria-pressed="false" type="button">기준 이탈 데이터</button>
+          </div>
+        </div>
+        <div class="mock">
+          <div class="mock-head"><span>배포 주소에서 열람 중</span><span class="url">your-app.vercel.app/p2</span></div>
+          <div class="banner" id="p2-banner">
+            <div><strong id="p2-b-title"></strong><span class="meta" id="p2-b-meta"></span></div>
+          </div>
+          <div class="gauge">
+            <div class="row"><span>산화막 두께 (nm)</span><span class="val" id="p2-g-val"></span></div>
+            <div class="bar" aria-hidden="true"><div class="range" id="p2-g-range"></div><div class="dot" id="p2-g-dot"></div></div>
+            <div class="scale"><span id="p2-s-min"></span><span id="p2-s-range"></span><span id="p2-s-max"></span></div>
+          </div>
+          <div class="db-rows" id="p2-db"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="check-summary">
+    <h2>18번 슬라이드: 공정 1·2 간이 검사 기준</h2>
+    <p class="sub">위에서 채운 ①~③이 아래 표와 그대로 이어집니다.</p>
+    <div class="tablewrap">
+      <table class="summary">
+        <thead><tr><th>확인 항목</th><th>확인 내용</th></tr></thead>
+        <tbody>
+          <tr><td class="k">1. 공정 조사</td><td>공정이 하는 일과 불량 1가지 설명, 참고한 자료 제시</td></tr>
+          <tr><td class="k">2. 데이터 연결</td><td>고른 불량과 화면에 넣은 데이터가 어떻게 이어지는지 설명</td></tr>
+          <tr><td class="k">3. 화면 동작</td><td>배포 주소에서 열리고, DB의 데이터가 표시됨</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="verdict">
+      <div><h3>결과는 통과 또는 보완</h3><p>점수가 아니라 두 가지 판정입니다. 공정 1을 통과한 뒤에 공정 2로 진행합니다.</p></div>
+      <div><h3>정답을 채점하지 않음</h3><p>조사한 근거와 화면이 서로 맞는지를 확인합니다.</p></div>
+    </div>
+  </div>
+
+  <footer>출처: 풀스택 특강 3차시 「반도체 공정 Ⅰ 웨이퍼 제조와 산화」 전체 슬라이드(1~19번). 데이터 항목과 기준값은 화면 동작 예시를 보여주기 위해 덧붙인 내용이며, 실제 과제에서는 팀이 조사한 근거로 바꿔 작성합니다.</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+document.querySelectorAll(".switcher .tabs button").forEach(b => b.addEventListener("click", () => {
+  const p = b.dataset.p;
+  document.querySelectorAll(".switcher .tabs button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+  document.querySelectorAll(".proc-panel").forEach(panel => panel.hidden = panel.id !== "panel-" + p);
+}));
+
+function fmt(n) { return Number.isInteger(n) ? String(n) : n.toFixed(1); }
+
+function wireGauge(prefix, cfg) {
+  const render = bad => {
+    const v = bad ? cfg.bad : cfg.ok;
+    const pct = x => ((x - cfg.min) / (cfg.max - cfg.min)) * 100;
+    $(prefix + "-g-val").textContent = fmt(v) + cfg.unit;
+    $(prefix + "-g-range").style.left = pct(cfg.lo) + "%";
+    $(prefix + "-g-range").style.width = (pct(cfg.hi) - pct(cfg.lo)) + "%";
+    $(prefix + "-g-dot").style.left = pct(v) + "%";
+    $(prefix + "-g-dot").className = "dot" + (bad ? " bad" : "");
+    $(prefix + "-s-min").textContent = fmt(cfg.min);
+    $(prefix + "-s-range").textContent = "정상 " + fmt(cfg.lo) + " ~ " + fmt(cfg.hi);
+    $(prefix + "-s-max").textContent = fmt(cfg.max);
+    $(prefix + "-banner").className = "banner" + (bad ? " bad" : "");
+    $(prefix + "-b-title").textContent = bad ? "기준 이탈: " + cfg.what : "정상: 측정값이 기준 범위 안에 있습니다.";
+    $(prefix + "-b-meta").textContent = cfg.who + " · 측정 시각 " + cfg.time;
+    $(prefix + "-db").textContent = cfg.row(bad);
+    $(prefix + "-ok").setAttribute("aria-pressed", String(!bad));
+    $(prefix + "-bad").setAttribute("aria-pressed", String(bad));
+  };
+  $(prefix + "-ok").addEventListener("click", () => render(false));
+  $(prefix + "-bad").addEventListener("click", () => render(true));
+  render(false);
+}
+
+wireGauge("p1", {
+  min: 0, max: 20, lo: 0, hi: 5, ok: 2, bad: 13, unit: "개",
+  who: "검사 장비 #3 · 웨이퍼 W-0412", time: "14:32:08",
+  what: "파티클 개수가 정상 범위(0~5개)를 벗어났습니다.",
+  row: bad => "SELECT * FROM inspection WHERE wafer_id='W-0412';\n\nwafer_id | inspected_at     | particle_count | threshold | result\nW-0412   | 14:32:08         | " + (bad ? "13" : " 2") + "             | 5         | " + (bad ? "기준 이탈" : "정상    ")
+});
+
+wireGauge("p2", {
+  min: 80, max: 140, lo: 95, hi: 105, ok: 100, bad: 121, unit: "nm",
+  who: "확산로 #1 · 배치 B-1223-03", time: "09:14:52",
+  what: "산화막 두께가 목표 범위(95~105nm)를 벗어났습니다.",
+  row: bad => "SELECT * FROM oxidation WHERE batch_id='B-1223-03';\n\nbatch_id     | furnace_temp | measured_thickness | target_thickness | result\nB-1223-03    | 1005\u2103        | " + (bad ? "121nm             " : "100nm             ") + "| 100nm            | " + (bad ? "기준 이탈" : "정상    ")
+});
+</script>
+</body>
+</html>

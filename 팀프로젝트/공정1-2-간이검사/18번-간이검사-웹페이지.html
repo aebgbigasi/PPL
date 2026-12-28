@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공정 1·2 간이 검사 제출 문서</title>
+<meta name="claude:search" content="반도체 공정 운영 대시보드(Next.js, Prisma, Supabase) 프로젝트의 실제 코드를 근거로 쓴 팀 과제 간이 검사 제출 문서입니다. 공정 1(웨이퍼 제조)·공정 2(산화) 각각의 공정 조사, 데이터 연결, 화면 동작을 보여주고, Line 테이블의 수율·온도 값이 기준을 벗어났을 때 대시보드 화면이 어떻게 바뀌는지 눌러 볼 수 있는 데모가 있습니다. 밝은 배경의 강의 노트 스타일입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* layout: cover criteria table, design-background callout, process switcher with 3 numbered checkpoints, code evidence, live gauge demo */
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --ink: #101a2c;
+  --muted: #55627a;
+  --line: #dfe4ec;
+  --accent: #0f766e;
+  --accent-soft: #e0f4f1;
+  --warn: #d9480f;
+  --warn-soft: #fdece3;
+  --ok: #2f8f4e;
+  --font-display: "Noto Sans KR", system-ui, sans-serif;
+  --font-body: "Noto Sans KR", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1626; --surface: #16213a; --ink: #eaf0fa; --muted: #9fb0cc; --line: #26344f;
+    --accent: #3cc7b8; --accent-soft: #153a40; --warn: #ff9a62; --warn-soft: #3a2218; --ok: #6bd08a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1626; --surface: #16213a; --ink: #eaf0fa; --muted: #9fb0cc; --line: #26344f;
+  --accent: #3cc7b8; --accent-soft: #153a40; --warn: #ff9a62; --warn-soft: #3a2218; --ok: #6bd08a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); line-height: 1.7; font-size: 16px;
+  word-break: keep-all;
+}
+.wrap { max-width: 940px; margin: 0 auto; padding: 40px 20px 80px; }
+header { padding: 8px 0 24px; border-bottom: 1px solid var(--line); margin-bottom: 28px; }
+.kicker { color: var(--accent); font-weight: 700; font-size: 14px; letter-spacing: .02em; margin: 0 0 8px; }
+h1 { font-family: var(--font-display); font-weight: 900; font-size: clamp(26px, 4.6vw, 38px); line-height: 1.28; margin: 0 0 14px; text-wrap: balance; }
+.lede { color: var(--muted); margin: 0 0 20px; max-width: 66ch; }
+
+.criteria { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.criteria th { text-align: left; background: var(--ink); color: var(--bg); padding: 10px 14px; font-weight: 700; }
+.criteria td { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.criteria tr:last-child td { border-bottom: 0; }
+.criteria td.k { font-weight: 700; white-space: nowrap; }
+.verdict-note { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.verdict-note span { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; }
+
+.callout { background: var(--accent-soft); border-radius: 12px; padding: 18px 22px; margin: 28px 0; }
+.callout h2 { margin: 0 0 10px; font-size: 17px; }
+.callout ol { margin: 0; padding-left: 20px; }
+.callout li { margin: 6px 0; }
+.callout li b { color: var(--accent); }
+
+.switcher { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 14px 0; margin: 8px 0 32px; border-bottom: 1px solid var(--line); }
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.tabs button { font: inherit; font-weight: 700; font-size: 15px; padding: 10px 22px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--accent); color: #fff; }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.proc-panel[hidden] { display: none; }
+.proc-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.proc-head h2 { font-weight: 900; font-size: clamp(22px, 3.8vw, 28px); margin: 0; text-wrap: balance; }
+.defect-pick { display: inline-flex; align-items: center; gap: 8px; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 4px 14px; font-weight: 700; font-size: 13.5px; }
+
+.check-step { margin: 32px 0 44px; scroll-margin-top: 84px; }
+.step-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+.step-num { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-weight: 900; font-size: 18px; display: grid; place-items: center; }
+.step-head h3 { margin: 0 0 4px; font-size: clamp(18px, 2.8vw, 21px); }
+.step-head p { margin: 0; color: var(--muted); font-size: 14px; max-width: 62ch; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+.card p { margin: 0 0 10px; }
+.card p:last-child { margin-bottom: 0; }
+.src { color: var(--muted); font-size: 13px; }
+
+.q-grid { display: grid; gap: 10px; margin-top: 4px; }
+.q-item { display: grid; grid-template-columns: minmax(140px, 180px) 1fr minmax(160px, 220px); gap: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; align-items: start; }
+.q-item .lbl { font-weight: 700; color: var(--accent); }
+.q-item code { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); }
+@media (max-width: 640px) { .q-item { grid-template-columns: 1fr; } }
+
+pre.code { background: var(--ink); color: var(--bg); border-radius: 10px; padding: 14px 16px; font-family: var(--font-mono); font-size: 12.5px; overflow-x: auto; margin: 14px 0 0; }
+pre.code .c { opacity: .55; }
+
+.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; }
+.panel-head h4 { margin: 0; font-size: 15px; }
+.toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.toggle button { font: inherit; font-size: 13px; font-weight: 700; padding: 6px 14px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggle button[aria-pressed="true"].is-ok { background: var(--ok); color: #fff; }
+.toggle button[aria-pressed="true"].is-bad { background: var(--warn); color: #fff; }
+
+.mock { border: 1px solid var(--line); border-radius: 12px; padding: 16px; background: var(--bg); display: grid; gap: 14px; }
+.mock-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); flex-wrap: wrap; gap: 6px; }
+.mock-head .url { font-family: var(--font-mono); font-size: 12.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; }
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.kpi .t { font-size: 12.5px; color: var(--muted); }
+.kpi .v { font-family: var(--font-mono); font-size: 24px; font-weight: 500; margin-top: 2px; }
+.kpi.bad .v { color: var(--warn); }
+.kpi:not(.bad) .v { color: var(--accent); }
+.gauge { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.gauge .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.gauge .val { font-family: var(--font-mono); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.gauge .warnflag { color: var(--warn); font-size: 13px; font-weight: 700; }
+.bar { position: relative; height: 12px; border-radius: 999px; background: var(--line); margin: 14px 0 6px; }
+.bar .limit { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--warn); }
+.bar .dot { position: absolute; top: -4px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--ok); border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--line); transition: left .25s; }
+.bar .dot.bad { background: var(--warn); }
+.scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.db-rows { font-family: var(--font-mono); font-size: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; color: var(--muted); overflow-x: auto; white-space: pre; }
+.table-note { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+.checklist-table { overflow-x: auto; }
+.checklist-table table { border-collapse: collapse; width: 100%; min-width: 420px; font-size: 14px; }
+.checklist-table th { text-align: left; background: var(--ink); color: var(--bg); padding: 9px 12px; font-weight: 700; }
+.checklist-table td { padding: 9px 12px; border-bottom: 1px solid var(--line); }
+
+.note-box { background: var(--accent-soft); border-radius: 12px; padding: 16px 20px; margin-top: 44px; }
+.note-box p { margin: 6px 0; }
+.note-box p:first-child { margin-top: 0; }
+.note-box p:last-child { margin-bottom: 0; }
+
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 40px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="kicker">반도체 공정 운영 대시보드 · 팀 과제 제출 문서</p>
+    <h1>공정 1·2 간이 검사</h1>
+    <p class="lede">실제로 만든 Next.js + Prisma + Supabase 대시보드 코드를 근거로, 18번 슬라이드의 간이 검사 세 항목을 공정 1·2 각각에 대해 채웠습니다.</p>
+    <div class="checklist-table">
+      <table class="criteria">
+        <thead><tr><th>확인 항목</th><th>확인 내용</th></tr></thead>
+        <tbody>
+          <tr><td class="k">1. 공정 조사</td><td>공정이 하는 일과 불량 1가지 설명, 참고한 자료 제시</td></tr>
+          <tr><td class="k">2. 데이터 연결</td><td>고른 불량과 화면에 넣은 데이터가 어떻게 이어지는지 설명</td></tr>
+          <tr><td class="k">3. 화면 동작</td><td>배포 주소에서 열리고, DB의 데이터가 표시됨</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="verdict-note">
+      <span>결과는 통과 또는 보완 · 공정 1 통과 후 공정 2 진행</span>
+      <span>정답을 채점하지 않음 · 근거와 화면이 맞는지만 확인</span>
+    </div>
+  </header>
+
+  <div class="callout">
+    <h2>설계 배경 — 17번 슬라이드 질문 (생각만 정리)</h2>
+    <ol>
+      <li><b>불량 발생 이전의 신호는?</b> 불량 결과값이 아니라, 그 불량을 만드는 공정 조건(온도 등)이 먼저 흔들린다.</li>
+      <li><b>기록 주기는?</b> 계속 변하는 값이므로 시간 단위(이 프로젝트는 1초 단위)로 기록한다.</li>
+      <li><b>정상 범위는 누가·어디에?</b> 기준값은 코드 상수로 못박고, 실제 측정값은 DB(Line 테이블)에서 읽어 비교한다.</li>
+      <li><b>즉시 인지할 정보는?</b> 기준을 넘는 순간만 색이 바뀌고 문구가 뜨도록 한다.</li>
+    </ol>
+  </div>
+
+  <div class="switcher">
+    <div class="tabs" role="tablist" aria-label="공정 선택">
+      <button role="tab" id="tab-p1" aria-selected="true" aria-controls="panel-p1" data-p="p1">공정 1 · 웨이퍼 제조</button>
+      <button role="tab" id="tab-p2" aria-selected="false" aria-controls="panel-p2" data-p="p2">공정 2 · 산화</button>
+    </div>
+  </div>
+
+  <section id="panel-p1" class="proc-panel" role="tabpanel" aria-labelledby="tab-p1">
+    <div class="proc-head">
+      <h2>공정 1 · 웨이퍼 제조 (Wafer Manufacturing)</h2>
+      <span class="defect-pick">고른 불량: 표면 결함</span>
+    </div>
+
+    <div class="check-step">
+      <div class="step-head">
+        <div class="step-num">1</div>
+        <div><h3>공정 조사</h3><p>공정이 하는 일과 불량 1가지, 참고 자료</p></div>
+      </div>
+      <div class="card">
+        <p><strong>공정이 하는 일:</strong> 규사(모래)에서 산소·불순물을 제거해 고순도 실리콘을 만들고, 초크랄스키(CZ)법으로 단결정 잉곳을 성장시킨다. 이 잉곳을 다이아몬드 와이어로 자르고(절단), 매끈하게 갈고(연마), 씻어낸 뒤(세정), 검사를 통과한 웨이퍼만 다음 공정으로 보낸다.</p>
+        <p><strong>고른 불량:</strong> 표면 결함 — 세정이 불완전하거나 연마 중 이물질이 끼면 표면에 먼지(파티클), 긁힘, 얼룩이 남는다. 웨이퍼 1장에 칩 수백 개가 함께 만들어지므로 이 단계의 결함은 이후 모든 공정에 영향을 준다.</p>
+        <p class="src">참고 자료: 강의 슬라이드 6(1.1 원재료) · 7(1.2 단결정 성장) · 8(1.3 웨이퍼 가공) · 9(1.4 주요 설비) · 10(1.5 불량 유형)</p>
+      </div>
+    </div>
+
+    <div class="check-step">
+      <div class="step-head">
+        <div class="step-num">2</div>
+        <div><h3>데이터 연결</h3><p>표면 결함이 늘수록 불량 처리되는 칩이 늘어, 그 결과가 수율에 그대로 나타난다고 보았습니다.</p></div>
+      </div>
+      <div class="card">
+        <div class="q-grid">
+          <div class="q-item"><span class="lbl">신호</span><span>라인의 수율(yield)</span><code>prisma/schema.prisma → Line.yield</code></div>
+          <div class="q-item"><span class="lbl">기록 주기</span><span>시간 단위 (1초)</span><code>lib/mock.ts → nextTick()</code></div>
+          <div class="q-item"><span class="lbl">정상 범위</span><span>그래프 표시 범위 90~100%</span><code>LineDetail.tsx → TrendChart min/max</code></div>
+          <div class="q-item"><span class="lbl">즉시 인지 정보</span><span>평균 수율 KPI, 라인별 수율 추이</span><code>LiveLines.tsx → avgYield</code></div>
+        </div>
+        <pre class="code"><span class="c">// prisma/schema.prisma</span>
+model Line {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  yield Float  <span class="c">// 수율 (%) — 표면 결함이 늘수록 낮아짐</span>
+  temp  Float  <span class="c">// 온도 (℃)</span>
+}</pre>
+        <p class="table-note">초기값은 prisma/seed.ts로 Supabase DB에 넣었고, 화면은 그 값을 시작점으로 받아 1초마다 모의로 흔듭니다(lib/lines.ts → getLines() → lib/mock.ts → nextTick()).</p>
+      </div>
+    </div>
+
+    <div class="check-step">
+      <div class="step-head">
+        <div class="step-num">3</div>
+        <div><h3>화면 동작</h3><p>배포 주소에서 열리고, DB의 수율 값이 표시됩니다. 버튼을 눌러 정상/이상 상태를 비교해 보세요.</p></div>
+      </div>
+      <div class="card">
+        <div class="panel-head">
+          <h4>전체 현황 화면 예시 — /dashboard</h4>
+          <div class="toggle" role="group" aria-label="측정 상태">
+            <button class="is-ok" id="p1-ok" aria-pressed="true" type="button">정상 데이터</button>
+            <button class="is-bad" id="p1-bad" aria-pressed="false" type="button">기준 이탈 데이터</button>
+          </div>
+        </div>
+        <div class="mock">
+          <div class="mock-head"><span>배포 주소에서 열람 중</span><span class="url">your-app.vercel.app/dashboard</span></div>
+          <div class="kpi-row">
+            <div class="kpi" id="p1-k1"><div class="t">평균 수율</div><div class="v" id="p1-k1-v"></div></div>
+            <div class="kpi" id="p1-k2"><div class="t">가동 라인</div><div class="v">4 / 4</div></div>
+            <div class="kpi" id="p1-k3"><div class="t">표면 결함 의심</div><div class="v" id="p1-k3-v"></div></div>
+          </div>
+          <div class="gauge">
+            <div class="row"><span>라인 2 수율 (%)</span><span class="val" id="p1-g-val"></span><span class="warnflag" id="p1-flag"></span></div>
+            <div class="bar" aria-hidden="true"><div class="limit" id="p1-limit"></div><div class="dot" id="p1-dot"></div></div>
+            <div class="scale"><span id="p1-min"></span><span>기준 95% 이상 권장</span><span id="p1-max"></span></div>
+          </div>
+          <div class="db-rows" id="p1-db"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-p2" class="proc-panel" role="tabpanel" aria-labelledby="tab-p2" hidden>
+    <div class="proc-head">
+      <h2>공정 2 · 산화 (Oxidation)</h2>
+      <span class="defect-pick">고른 불량: 두께 불량</span>
+    </div>
+
+    <div class="check-step">
+      <div class="step-head">
+        <div class="step-num">1</div>
+        <div><h3>공정 조사</h3><p>공정이 하는 일과 불량 1가지, 참고 자료</p></div>
+      </div>
+      <div class="card">
+        <p><strong>공정이 하는 일:</strong> 뜨겁게 달군 웨이퍼에 산소(건식) 또는 수증기(습식)를 흘려, 표면의 실리콘을 산소와 결합시켜 SiO₂ 산화막으로 바꾼다. 여러 장을 한 번에 넣는 확산로(Furnace)에서 넣기 → 데우기 → 산화 → 식히기 → 측정 순서로 진행하며, 이 막은 보호막·절연막·가림막(마스크) 역할을 한다.</p>
+        <p><strong>고른 불량:</strong> 두께 불량 — 확산로의 온도나 가스 유량이 흔들리면 산화막이 목표보다 두껍거나 얇게 자란다.</p>
+        <p class="src">참고 자료: 강의 슬라이드 12(2.1 산화의 원리) · 13(2.2 산화막의 역할) · 14(2.3 건식·습식 산화) · 15(2.4 확산로) · 16(2.5 불량 유형)</p>
+      </div>
+    </div>
+
+    <div class="check-step">
+      <div class="step-head">
+        <div class="step-num">2</div>
+        <div><h3>데이터 연결</h3><p>두께 불량의 원인인 확산로 온도가 기준을 넘으면, 산화막 두께도 정상 범위를 벗어날 위험 신호로 보았습니다.</p></div>
+      </div>
+      <div class="card">
+        <div class="q-grid">
+          <div class="q-item"><span class="lbl">신호</span><span>라인의 온도(temp)</span><code>prisma/schema.prisma → Line.temp</code></div>
+          <div class="q-item"><span class="lbl">기록 주기</span><span>시간 단위 (1초)</span><code>lib/mock.ts → nextTick()</code></div>
+          <div class="q-item"><span class="lbl">정상 범위</span><span>기준 온도 80℃, 표시 범위 65~90℃</span><code>lib/mock.ts → TEMP_LIMIT = 80</code></div>
+          <div class="q-item"><span class="lbl">즉시 인지 정보</span><span>기준 초과 시 색 강조 + 문구</span><code>TrendChart.tsx → isAlarm</code></div>
+        </div>
+        <pre class="code"><span class="c">// prisma/schema.prisma</span>
+model Line {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  yield Float  <span class="c">// 수율 (%)</span>
+  temp  Float  <span class="c">// 온도 (℃) — 확산로 온도에 대응시킴</span>
+}</pre>
+        <p class="table-note">초기값은 prisma/seed.ts로 Supabase DB에 넣었고, 화면은 그 값을 시작점으로 받아 1초마다 모의로 흔듭니다(lib/lines.ts → getLines() → lib/mock.ts → nextTick()).</p>
+      </div>
+    </div>
+
+    <div class="check-step">
+      <div class="step-head">
+        <div class="step-num">3</div>
+        <div><h3>화면 동작</h3><p>배포 주소에서 열리고, DB의 온도 값이 표시됩니다. 버튼을 눌러 정상/기준 이탈 상태를 비교해 보세요.</p></div>
+      </div>
+      <div class="card">
+        <div class="panel-head">
+          <h4>라인 상세 화면 예시 — /dashboard/lines/2</h4>
+          <div class="toggle" role="group" aria-label="측정 상태">
+            <button class="is-ok" id="p2-ok" aria-pressed="true" type="button">정상 데이터</button>
+            <button class="is-bad" id="p2-bad" aria-pressed="false" type="button">기준 이탈 데이터</button>
+          </div>
+        </div>
+        <div class="mock">
+          <div class="mock-head"><span>배포 주소에서 열람 중</span><span class="url">your-app.vercel.app/dashboard/lines/2</span></div>
+          <div class="kpi-row">
+            <div class="kpi" id="p2-k1"><div class="t">수율</div><div class="v">96.8%</div></div>
+            <div class="kpi" id="p2-k2"><div class="t">온도</div><div class="v" id="p2-k2-v"></div></div>
+            <div class="kpi" id="p2-k3"><div class="t">상태</div><div class="v" id="p2-k3-v"></div></div>
+          </div>
+          <div class="gauge">
+            <div class="row"><span>온도 추이 (℃)</span><span class="val" id="p2-g-val"></span><span class="warnflag" id="p2-flag"></span></div>
+            <div class="bar" aria-hidden="true"><div class="limit" id="p2-limit"></div><div class="dot" id="p2-dot"></div></div>
+            <div class="scale"><span id="p2-min"></span><span>기준 80℃</span><span id="p2-max"></span></div>
+          </div>
+          <div class="db-rows" id="p2-db"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="note-box">
+    <p><strong>비고</strong></p>
+    <p>"표면 결함 ↔ 수율", "두께 불량 ↔ 온도"는 이 프로젝트가 가진 값(수율·온도)에 맞춰 세운 가정입니다. 실제 제출 전 팀이 조사한 근거와 맞는지 다시 확인하세요.</p>
+    <p>설비 관리(/dashboard/equipment) 화면은 4회차 과제로 아직 비어 있습니다.</p>
+  </div>
+
+  <footer>출처: dashboard 프로젝트 코드(prisma/schema.prisma, lib/mock.ts, lib/lines.ts, components/*) 및 풀스택 특강 3차시 「반도체 공정 Ⅰ 웨이퍼 제조와 산화」 슬라이드 1~19번. 수치와 DB 조회 결과는 화면 동작을 보여주기 위한 예시입니다.</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+document.querySelectorAll(".switcher .tabs button").forEach(b => b.addEventListener("click", () => {
+  const p = b.dataset.p;
+  document.querySelectorAll(".switcher .tabs button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+  document.querySelectorAll(".proc-panel").forEach(panel => panel.hidden = panel.id !== "panel-" + p);
+}));
+
+function fmt(n) { return Number.isInteger(n) ? String(n) : n.toFixed(1); }
+
+// 공정 1: 수율(yield) 게이지. 낮을수록 나쁨 (bar는 낮은 쪽이 위험 구간)
+(function () {
+  const min = 88, max = 100, limit = 95, ok = 96.8, bad = 91.2;
+  const pct = v => ((v - min) / (max - min)) * 100;
+  function render(bad_) {
+    const v = bad_ ? bad : ok;
+    $("p1-g-val").textContent = fmt(v) + "%";
+    $("p1-flag").textContent = bad_ ? "⚠ 수율 하락" : "";
+    $("p1-limit").style.left = pct(limit) + "%";
+    $("p1-dot").style.left = pct(v) + "%";
+    $("p1-dot").className = "dot" + (bad_ ? " bad" : "");
+    $("p1-min").textContent = fmt(min) + "%";
+    $("p1-max").textContent = fmt(max) + "%";
+    $("p1-k1-v").textContent = (bad_ ? "94.6" : "97.1") + "%";
+    $("p1-k3-v").textContent = bad_ ? "1건" : "0건";
+    $("p1-k3").className = "kpi" + (bad_ ? " bad" : "");
+    $("p1-db").textContent =
+      "SELECT * FROM \"Line\" WHERE id=2;\n\n" +
+      "id | name  | yield  | temp\n" +
+      " 2 | 라인 2 | " + (bad_ ? "91.2 " : "96.8 ") + " | 76.5" +
+      (bad_ ? "   ← 95% 미만, 표면 결함 의심" : "");
+    $("p1-ok").setAttribute("aria-pressed", String(!bad_));
+    $("p1-bad").setAttribute("aria-pressed", String(bad_));
+  }
+  $("p1-ok").addEventListener("click", () => render(false));
+  $("p1-bad").addEventListener("click", () => render(true));
+  render(false);
+})();
+
+// 공정 2: 온도(temp) 게이지. TEMP_LIMIT=80 기준
+(function () {
+  const min = 65, max = 90, limit = 80, ok = 76.5, bad = 83.4;
+  const pct = v => ((v - min) / (max - min)) * 100;
+  function render(bad_) {
+    const v = bad_ ? bad : ok;
+    $("p2-g-val").textContent = fmt(v) + "℃";
+    $("p2-flag").textContent = bad_ ? "⚠ 기준 초과" : "";
+    $("p2-limit").style.left = pct(limit) + "%";
+    $("p2-dot").style.left = pct(v) + "%";
+    $("p2-dot").className = "dot" + (bad_ ? " bad" : "");
+    $("p2-min").textContent = fmt(min) + "℃";
+    $("p2-max").textContent = fmt(max) + "℃";
+    $("p2-k2-v").textContent = fmt(v) + "℃";
+    $("p2-k2").className = "kpi" + (bad_ ? " bad" : "");
+    $("p2-k3-v").textContent = bad_ ? "온도 초과" : "정상";
+    $("p2-k3").className = "kpi" + (bad_ ? " bad" : "");
+    $("p2-db").textContent =
+      "SELECT * FROM \"Line\" WHERE id=2;\n\n" +
+      "id | name  | yield  | temp\n" +
+      " 2 | 라인 2 | 96.8   | " + fmt(v) +
+      (bad_ ? "   ← 80℃ 초과, 두께 불량 위험" : "");
+    $("p2-ok").setAttribute("aria-pressed", String(!bad_));
+    $("p2-bad").setAttribute("aria-pressed", String(bad_));
+  }
+  $("p2-ok").addEventListener("click", () => render(false));
+  $("p2-bad").addEventListener("click", () => render(true));
+  render(false);
+})();
+</script>
+</body>
+</html>
