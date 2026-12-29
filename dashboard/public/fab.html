@@ -110,24 +110,12 @@
   .station .state{font-size:11px;margin:2px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .station .state.warn{color:var(--warn);font-weight:700}
   .station.alarm{border-color:var(--warn);background:var(--warn-soft)}
-  .station canvas{display:block;width:100%;border-radius:6px}
   .arrow{flex-basis:16px!important}
-  .cv{position:relative}
-  .zoom{position:absolute;top:4px;right:4px;width:24px;height:24px;border:1px solid #8793a5;border-radius:6px;background:rgba(5,10,18,.8);color:#fff;font-size:14px;line-height:1;padding:0}
-  .zoom:hover,.zoom:focus-visible{background:var(--accent);border-color:var(--accent)}
-  #zoomBox{border:none;border-radius:14px;padding:0;width:min(1100px,94vw,calc((90vh - 100px)*1.9));background:var(--surface);color:var(--ink)}
-  #zoomBox::backdrop{background:rgba(5,10,18,.7)}
-  .zbody{padding:14px}
-  .zhead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
-  #zoomBad{color:var(--warn);font-weight:700;font-size:13px}
-  #zoomClose{margin-left:auto;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 12px;font-weight:700;font-size:13px}
-  #zoomBox canvas{display:block;width:100%;border-radius:8px}
-  #zoomDesc{margin:8px 0 0;font-size:13px;color:var(--muted)}
   footer{max-width:1500px;margin:0 auto;padding:0 20px 30px;color:var(--muted);font-size:12px}
 
   /* 현장 관리 화면 톤: 각진 모서리, 무채색, 표 중심 */
   :root{--bg:#e9ebee;--surface:#fff;--card:#fff;--ink:#1d2229;--muted:#5f6772;--line:#c9ced6;--accent:#1f4e79;--accent-soft:#e6edf5;--warn:#b3261e;--warn-soft:#fbeceb;--ok:#2e6b34;--th:#3a424d}
-  .card,.panel,.side,.station,.signal,.alert-item,.qa div,.controls button,.signal .flt,.side button,.zoom,#zoomBox,#zoomClose,.rework,.station canvas,#zoomBox canvas{border-radius:3px!important}
+  .card,.panel,.side,.station,.signal,.alert-item,.qa div,.controls button,.signal .flt,.side button,.rework{border-radius:3px!important}
   .card{padding:14px}
   h1,h2,h3{letter-spacing:-.01em}
   .signal .tag,.badge-assume,.count{background:none!important;border-radius:0;padding:0;color:var(--muted)}
@@ -138,7 +126,6 @@
   .panel.warn{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--warn)}
   .alert-item{border:0;border-top:1px solid var(--line);border-radius:0!important;padding:8px 0}
   .station.current{box-shadow:none;border:2px solid var(--accent)}
-  .zoom{width:auto;padding:0 6px;font-size:11px;height:20px}
 
   /* 관제 화면 배치: 상단 탭, 지표 줄, 설비 흐름, 3단 본문 */
   .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;background:#16263f;color:#fff;padding:0 20px;min-height:54px}
@@ -199,7 +186,7 @@
   .top .controls button:hover{background:rgba(179,146,86,.16)}
   .dblink{color:#e9dfc9;text-underline-offset:4px}
   .app{padding:24px 32px;gap:18px}
-  .card,.kpi,.signal,.station,.zoom,#zoomBox,#zoomClose,.signal .flt,.rework{border-radius:6px!important}
+  .card,.kpi,.signal,.station,.signal .flt,.rework{border-radius:6px!important}
   .card{padding:22px 24px;border-color:var(--line);box-shadow:0 1px 2px rgba(20,26,36,.03),0 8px 24px rgba(20,26,36,.04)}
   .card>h3,.trendhead h3{font-size:14px;font-weight:600;letter-spacing:.04em;margin-bottom:16px;display:flex;align-items:center;gap:9px}
   .card>h3::before{content:"";width:2px;height:13px;background:var(--gold)}
@@ -225,8 +212,10 @@
   .card.alarm{border-top:2px solid var(--warn)}
   .qa div{border-radius:6px!important;background:#fbfaf8;padding:14px}
   footer{padding:0 32px 28px;letter-spacing:.08em}
-  .zoom:hover,.zoom:focus-visible{background:var(--gold);border-color:var(--gold)}
   @media (max-width:800px){.app{padding:12px}.top{padding:0 14px}}
+  .pipeline .station{padding:12px;min-width:84px}
+  @media (max-width:1150px){.kpi:last-child{grid-column:span 2}}
+  .pipeline .station .state{margin-bottom:0;font-size:12px}
 </style>
 </head>
 <body>
@@ -260,13 +249,6 @@
   </div>
 </div>
 <footer>반도체 부트캠프 팀프로젝트</footer>
-<dialog id="zoomBox">
-  <div class="zbody">
-    <div class="zhead"><b id="zoomTitle"></b><span id="zoomBad"></span><button id="zoomClose">닫기</button></div>
-    <canvas width="1600" height="840" role="img" aria-label="확대한 설비 동작"></canvas>
-    <p id="zoomDesc"></p>
-  </div>
-</dialog>
 <script>
 "use strict";
 
@@ -485,11 +467,10 @@ function renderHead(){
 let pipeFor = null;
 function renderPipeline(){
   const box = document.getElementById("pipeline");
-  if (pipeFor !== active){ // 캔버스는 공정이 바뀔 때만 새로 만든다
+  if (pipeFor !== active){
     pipeFor = active;
     box.innerHTML = active.stations.map((name,i)=>(i?'<div class="arrow">→</div>':"") +
-      `<div class="station" title="${SIM_TEXT[active.id][i]}"><div class="name"><span class="idx">${i+1}</span> ${name}</div><div class="state"></div>
-       <div class="cv"><canvas width="400" height="210" role="img" aria-label="${name} 설비 동작: ${SIM_TEXT[active.id][i]}"></canvas><button class="zoom" data-i="${i}" title="크게 보기" aria-label="${name} 크게 보기">확대</button></div></div>`).join("");
+      `<div class="station" title="${STATION_TEXT[active.id][i]}"><div class="name"><span class="idx">${i+1}</span> ${name}</div><div class="state"></div></div>`).join("");
   }
   const cur = stageIndex();
   box.querySelectorAll(".station").forEach((el,i)=>{
@@ -599,225 +580,7 @@ let pinned = null;
 function stageIndex(){
   return Math.min(active.stations.length-1, Math.floor((active.lot.tick/active.ticksPerLot)*active.stations.length));
 }
-/* ---- 설비 시뮬레이션 (캔버스) ---- */
-const W=800,H=420,TAU=Math.PI*2;
-let ctx=null, simT=0, lastNow=0;
-const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
-const ease=u=>u<.5?2*u*u:1-2*(1-u)*(1-u);
-const seg=(u,a,b)=>ease(cl((u-a)/(b-a)));
-const rnd=i=>{const x=Math.sin(i*127.1)*43758.5453;return x-Math.floor(x);};
-function box(x,y,w,h,fill,r=0,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}}
-function grad(x0,y0,x1,y1,stops){const g=ctx.createLinearGradient(x0,y0,x1,y1);stops.forEach((c,i)=>g.addColorStop(i/(stops.length-1),c));return g;}
-const steel=(x,w)=>grad(x,0,x+w,0,["#4a5566","#c9d3df","#8793a5","#e3e9f0","#4a5566"]);
-const metal=(y,h)=>grad(0,y,0,y+h,["#dbe2ea","#8c98a9","#5b6678"]);
-function line(x1,y1,x2,y2,c,w=2){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
-function oval(x,y,rx,ry,fill,stroke,w=1.5){ctx.beginPath();ctx.ellipse(x,y,rx,Math.max(ry,.1),0,0,TAU);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke();}}
-function glow(x,y,r,rgb,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(1,`rgba(${rgb},0)`);ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r);}
-let zoomed=null, showLabels=false;
-function label(t,x,y,tx,ty){if(!showLabels)return; /* 작은 화면에서는 글씨가 안 읽혀 생략 */if(tx!==undefined){line(x,y-4,tx,ty,"rgba(200,214,232,.5)",1);oval(tx,ty,2.5,2.5,"#c8d6e8");}
-  ctx.font="12px 'Malgun Gothic',sans-serif";ctx.textAlign="center";const w=ctx.measureText(t).width+12;box(x-w/2,y-16,w,20,"rgba(8,14,24,.85)",4);ctx.fillStyle="#e6eef8";ctx.fillText(t,x,y-2);}
-/* 윗면에서 본 것처럼 기울인 웨이퍼 */
-function wafer(x,y,rx,o={}){const ry=rx*(o.k??.28);
-  oval(x,y+4,rx,ry,"#2b3444");oval(x,y,rx,ry,o.fill||grad(x-rx,y-ry,x+rx,y+ry,["#6f7f97","#c3d0e2","#8c9ab2","#aebbd0"]),"#dde6f2",1);
-  if(o.dies){ctx.save();ctx.beginPath();ctx.ellipse(x,y,rx*.93,ry*.93,0,0,TAU);ctx.clip();
-    for(let i=-5;i<5;i++)for(let j=-5;j<5;j++){const n=(j+5)*10+((j&1)?4-i:i+5);box(x+i*rx/5+1,y+j*ry/5+.5,rx/5-2,ry/5-1,n<o.dies?"#3d5a96":"rgba(30,45,75,.35)");}ctx.restore();}}
-/* 옆에서 본 반송 로봇 팔 */
-function arm(bx,by,hx,hy){const mx=(bx+hx)/2,my=Math.min(by,hy)-55;box(bx-22,by,44,24,metal(by,24),5);
-  line(bx,by,mx,my,"#9aa7ba",14);line(mx,my,hx,hy,"#b8c4d6",10);[[bx,by],[mx,my],[hx,hy]].forEach(p=>oval(p[0],p[1],7,7,"#2b3444","#dde6f2"));box(hx-4,hy-2,44,5,"#d7dfea",2);}
-function room(){box(0,0,W,H,grad(0,0,0,H,["#1b2638","#0e1624"]));for(let x=0;x<W;x+=80)line(x,0,x,370,"rgba(255,255,255,.03)",1);
-  box(0,370,W,50,grad(0,370,0,420,["#2a3447","#141c2b"]));for(let x=10;x<W;x+=26)line(x,378,x-14,420,"rgba(255,255,255,.05)",1);}
-function hud(items,t){if(!items.length)return;const h=28+items.length*20;box(W-214,12,202,h,"rgba(5,10,18,.88)",8,"#33425c");
-  ctx.textAlign="left";ctx.font="bold 11px monospace";const bad=items.some(s=>s.wasBreach);
-  oval(W-202,26,4,4,bad?(Math.floor(t*4)%2?"#ff5b4d":"#7a2a25"):"#4fe08a");ctx.fillStyle="#93a7c4";ctx.fillText(bad?"ALARM":"RUN",W-192,30);
-  ctx.font="12px 'Malgun Gothic',sans-serif";items.forEach((s,i)=>{ctx.textAlign="left";ctx.fillStyle="#93a7c4";ctx.fillText(s.label,W-202,50+i*20);
-    ctx.textAlign="right";ctx.fillStyle=s.wasBreach?"#ff8a5c":"#7ef0b4";ctx.fillText(s.value.toFixed(s.value<1?3:1)+" "+s.unit,W-22,50+i*20);});}
-
-/* 확산로: k = 보트 상승(0~1), heat = 가열 정도 */
-function furnace(k,heat,t,gas,dy){
-  box(255,30,250,215,grad(255,0,505,0,["#39445a","#8490a6","#39445a"]),14);
-  box(285,45,190,200,"#10151f",60);
-  for(let i=0;i<8;i++){const c=`rgb(${90+165*heat},${45+90*heat},35)`;[272,472].forEach(x=>box(x,62+i*22,18,13,c,3));}
-  if(heat>.2)glow(380,140,130,"255,120,40",.55*heat);
-  box(298,52,164,196,"rgba(190,220,255,.07)",55,"rgba(200,230,255,.55)");
-  const top=262-150*k+dy;
-  box(330,top+108,100,26,metal(top+108,26),4);for(let i=0;i<4;i++)box(338,top+84+i*6,84,4,"rgba(200,230,255,.35)");
-  line(335,top-6,335,top+108,"rgba(215,235,255,.8)",3);line(425,top-6,425,top+108,"rgba(215,235,255,.8)",3);
-  for(let i=0;i<14;i++)box(337,top+i*6,86,2.5,grad(337,0,423,0,["#657490","#d5e0f0","#657490"]));
-  box(312,top+134,136,12,metal(top+134,12),3);box(372,top+146,16,370-top-146,steel(372,16));
-  if(gas){line(150,60,298,60,"#5f6e88",8);ctx.setLineDash([8,8]);ctx.lineDashOffset=-t*40;line(150,60,298,60,"#6fd3ff",3);ctx.setLineDash([]);
-    for(let i=0;i<30;i++){const u=(t*.35+rnd(i))%1;oval(305+rnd(i+9)*150,65+u*170,2,2,`rgba(111,211,255,${.8*(1-u)})`);}
-    line(462,230,560,230,"#5f6e88",10);}
-}
-/* 식각 챔버 */
-function chamber(t,o={}){
-  box(220,60,330,270,grad(220,0,550,0,["#3b475c","#9aa7bb","#3b475c"]),18);box(242,82,286,225,"#0b101a",10);
-  for(let i=0;i<5;i++){const on=o.rf; [285,485].forEach((x)=>0);oval(310+i*35,70,11,7,null,on?"#ffb45a":"#c98a4b",4);}
-  box(300,86,170,10,metal(86,10),3);box(285,250,200,18,metal(250,18),4);box(335,268,100,40,steel(335,100),2);
-  box(355,330,60,30,metal(330,30),4);
-  if(o.pump){oval(385,345,13,13,"#0b101a","#c9d3df");for(let i=0;i<4;i++){const a=t*14+i*TAU/4;line(385,345,385+11*Math.cos(a),345+11*Math.sin(a),"#c9d3df",2);}
-    line(415,345,520,345,"#5f6e88",12);for(let i=0;i<40;i++){const u=(t*.6+rnd(i))%1;const sx=250+rnd(i+3)*270,sy=100+rnd(i+5)*150;
-      oval(sx+(385-sx)*u,sy+(330-sy)*u,1.8,1.8,`rgba(170,190,220,${(1-u)*(o.density??1)})`);}}
-  if(o.plasma){const f=.85+.15*Math.sin(t*23)*Math.sin(t*7);glow(385,170,150*f,"150,90,255",.65*o.plasma);
-    ctx.save();ctx.globalAlpha=o.plasma*f;oval(385,165,125,42,"rgba(176,130,255,.55)");oval(385,165,85,24,"rgba(225,205,255,.6)");ctx.restore();
-    for(let i=0;i<45;i++){oval(270+rnd(i)*230+Math.sin(t*9+i)*5,135+rnd(i+7)*65+Math.cos(t*11+i)*4,1.5,1.5,"#f1e9ff");}}
-  label("RF 코일",150,62,300,70);label("정전척(ESC)",150,262,290,260);label("터보 펌프",160,348,370,346);
-}
-
-const SIM_SCENES={
-1:[
- (u,t,f)=>{ /* 초크랄스키 성장로 */
-  box(250,20,270,340,grad(250,0,520,0,["#323d52","#7d8aa1","#323d52"]),40);box(270,60,230,285,"#0d121c",30);
-  const g=seg(u,0,1),wob=f("pull")?Math.sin(t*9)*4:0,surf=270+g*14,cx=385+wob;
-  glow(385,285,140,"255,140,40",.55);
-  box(300,262,170,62,null,14,"#e8d9b8");box(306,surf,158,318-surf,grad(0,surf,0,320,["#ffe08a","#ff8c2a","#d9480f"]),10);oval(385,surf,79,9,"#ffd166");
-  for(let i=0;i<5;i++)[282,478].forEach(x=>box(x,258+i*14,12,9,`rgb(255,${110+40*Math.sin(t*3+i)},50)`,3));
-  box(375,324,20,40,steel(375,20));
-  const bottom=surf,body=130*g,shoulder=bottom-body;
-  line(385,30,cx,shoulder-52,"#cfd8e6",2);box(cx-5,shoulder-52,10,18,"#dfe7f2");box(cx-2.5,shoulder-34,5,18,"#aebbd0");
-  const half=48+Math.sin(t*2)*.6;ctx.beginPath();ctx.moveTo(cx-3,shoulder-16);ctx.lineTo(cx-half,shoulder+12);ctx.lineTo(cx-half,Math.max(shoulder+12,bottom));ctx.lineTo(cx+half,Math.max(shoulder+12,bottom));ctx.lineTo(cx+half,shoulder+12);ctx.lineTo(cx+3,shoulder-16);ctx.closePath();
-  ctx.fillStyle=steel(cx-half,2*half);ctx.fill();
-  for(let i=0;i<4;i++){const x=cx+half*Math.sin(t*2+i*TAU/4);if(Math.cos(t*2+i*TAU/4)>0)line(x,shoulder+14,x,bottom-3,"rgba(255,255,255,.35)",1.5);}
-  oval(cx,bottom,half,7,null,"#fff3c4",3);
-  label("시드 척",170,110,cx-6,shoulder-44);label("잉곳",170,200,cx-40,shoulder+40);label("석영 도가니",150,268,302,280);label("흑연 히터",590,300,485,290);},
- (u,t,f)=>{ /* 다중 와이어 쏘 */
-  box(130,40,540,320,"#222c3f",14);const down=seg(u,.05,.9)*120,sag=f("tension")?22:5;
-  box(280,30,240,30+down,steel(280,240),4);box(300,60+down,200,18,"#38425a",3);
-  const iy=78+down;box(285,iy,230,74,grad(0,iy,0,iy+74,["#55627a","#d5deec","#7d8ba3","#39445a"]),30);
-  [[230,268],[570,268],[400,345]].forEach(([x,y])=>{oval(x,y,34,34,steel(x-34,68),"#1b2330");for(let i=0;i<3;i++){const a=t*7+i*TAU/3;line(x,y,x+26*Math.cos(a),y+26*Math.sin(a),"#2b3444",4);}});
-  ctx.strokeStyle="#f3d27a";ctx.lineWidth=1.4;
-  for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(230,234+i*2);ctx.quadraticCurveTo(400,234+i*2+sag*(1+Math.sin(t*30+i)*.3),570,234+i*2);ctx.lineTo(400,379-i*2);ctx.closePath();ctx.stroke();}
-  const cut=cl(iy+74-236,0,74);for(let i=1;i<23;i++)line(285+i*10,iy+74-cut,285+i*10,iy+74,"#141c2b",1.6);
-  for(let i=0;i<40;i++){const v=(t*1.6+rnd(i))%1,side=i%2?290:510;oval(side+(i%2?-1:1)*v*50+rnd(i+2)*8,232+v*v*90,1.8,2.6,"rgba(150,220,235,.8)");}
-  [[250,200],[550,200]].forEach(([x,y],i)=>{line(i?620:180,150,x,y,"#8793a5",7);oval(x,y,5,5,"#6fd3ff");});
-  label("가이드 롤러",160,318,215,285);label("슬러리 노즐",160,140,210,170);label("실리콘 잉곳",610,115,500,iy+30);},
- (u,t,f)=>{ /* CMP 연마기 */
-  box(150,300,500,70,metal(300,70),10);oval(400,292,235,66,"#39445a");oval(400,282,235,66,"#6c5a45","#a58c6c",2);
-  for(let i=0;i<22;i++){const a=t*2.4+i*TAU/22;line(400+80*Math.cos(a),282+22*Math.sin(a),400+225*Math.cos(a),282+63*Math.sin(a),"rgba(255,235,200,.14)",2);}
-  const press=f("pressure")?8:0,y=240+seg(u,0,.18)*18-seg(u,.85,1)*18+press,x=455+Math.sin(t*1.8)*28;
-  box(x-10,70,20,y-110,steel(x-10,20));box(x-45,60,200,26,metal(60,26),8);
-  box(x-72,y-40,144,30,steel(x-72,144),12);oval(x,y-10,72,18,"#2b3444","#c9d3df");wafer(x,y,62,{k:.24});
-  for(let i=0;i<6;i++){const a=t*6+i*TAU/6;oval(x+55*Math.cos(a),y-34+9*Math.sin(a),3,3,"#2b3444");}
-  line(175,160,330,215,"#aeb9ca",9);line(330,215,335,232,"#aeb9ca",7);
-  for(let i=0;i<7;i++){const v=(t*2+i/7)%1;oval(335,234+v*44,3,4,f("slurry")?"#ff9a57":"#e8eef8");}oval(340,282,26+8*Math.sin(t*3),9,"rgba(232,238,248,.6)");
-  label("연마 헤드",610,190,x+50,y-30);label("슬러리 공급",175,135,240,183);label("연마 패드",190,365,230,300);},
- (u,t,f)=>{ /* 세정 벤치: 약액조 → 헹굼조 → 건조조 */
-  const xs=[190,370,550],names=["약액조","초순수 헹굼조","건조조"],cols=["rgba(120,210,150,.45)","rgba(90,180,255,.42)","rgba(255,190,110,.2)"];
-  box(80,45,640,14,metal(45,14),4);
-  const p=u*3,n=Math.min(2,Math.floor(p)),v=p-n,cx=xs[n]+(n<2?seg(v,.75,1)*180:0),dip=seg(v,0,.2)-seg(v,.55,.75),cy=110+dip*140;
-  box(cx-28,50,56,24,"#c9d3df",5);line(cx,72,cx,cy-30,"#aeb9ca",8);box(cx-55,cy-34,110,8,"#dfe7f2",3);
-  for(let i=0;i<9;i++){const x=cx-44+i*11;oval(x,cy+6,4,34,"#b9c6da","#5b6678",1);}line(cx-52,cy-30,cx-52,cy+34,"#dfe7f2",3);line(cx+52,cy-30,cx+52,cy+34,"#dfe7f2",3);
-  xs.forEach((x,i)=>{const lv=225+Math.sin(t*4+i)*2;box(x-72,lv,144,128,cols[i]);box(x-75,205,150,150,null,8,"rgba(210,235,255,.7)");
-    const few=i===1&&f("rinse");if(i<2)for(let k=0;k<(few?6:28);k++){const q=(t*.7+rnd(k+i*40))%1;oval(x-62+rnd(k+i*9)*124,345-q*(345-lv),2.2,2.2,null,"rgba(255,255,255,.75)",1);}
-    else for(let k=0;k<6;k++){const q=(t*.5+k/6)%1;ctx.strokeStyle=`rgba(255,200,130,${.7*(1-q)})`;ctx.beginPath();ctx.moveTo(x-50+k*20,330);ctx.bezierCurveTo(x-60+k*20,300-q*40,x-35+k*20,280-q*60,x-48+k*20,255-q*80);ctx.stroke();}
-    label(names[i],x,390);});
-  label("반송 로봇",95,110,cx-28,62);},
- (u,t,f)=>{ /* 표면 검사기 */
-  box(150,280,420,90,metal(280,90),12);box(300,260,130,22,steel(300,130),6);wafer(365,240,140,{k:.33});
-  box(345,40,40,90,steel(345,40),6);box(330,125,70,28,"#2b3444",6,"#8793a5");
-  const sx=365+Math.sin(t*3)*125,sy=205+u*70;const g=grad(365,153,sx,sy,["rgba(255,80,80,.9)","rgba(255,80,80,.2)"]);
-  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(360,153);ctx.lineTo(370,153);ctx.lineTo(sx+3,sy);ctx.lineTo(sx-3,sy);ctx.fill();glow(sx,sy,22,"255,90,90",.9);
-  box(590,170,185,170,"#05080f",8,"#8793a5");oval(682,250,66,66,"#1d3b4d","#6fd3ff");
-  const n=Math.floor(u*(f("rinse")||f("pressure")?26:9));for(let i=0;i<n;i++){const a=rnd(i)*TAU,r=Math.sqrt(rnd(i+50))*60;oval(682+r*Math.cos(a),250+r*Math.sin(a),2.5,2.5,"#ff6b5c");}
-  line(616,250-66+u*132,748,250-66+u*132,"rgba(111,211,255,.7)",1);label("결함 맵  "+n+"개",682,336);
-  label("레이저 헤드",200,100,330,135);label("회전 스테이지",150,265,300,270);},
-],
-2:[
- (u,t)=>{furnace(seg(u,.45,.98),.15,t,false,0);const k=seg(u,.05,.4);arm(150,300,330-150*(1-k),312-150*0+0);label("석영 튜브",610,110,462,110);label("웨이퍼 보트",610,240,425,330-150*seg(u,.45,.98));label("반송 로봇",95,230,150,295);},
- (u,t,f)=>{const h=.15+.85*u;furnace(1,h,t,false,0);
-  box(40,110,170,120,"#05080f",8,"#33425c");ctx.strokeStyle="#ffb45a";ctx.lineWidth=2;ctx.beginPath();const slope=f("ramp")?1.6:1;
-  for(let i=0;i<=40*u;i++){const x=50+i*3.6,y=215-Math.min(90,i*2.4*slope)+(f("ramp")?Math.sin(i)*3:0);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.stroke();label("승온 프로파일",125,128);
-  label("히터 "+Math.round(400+600*u)+"℃",610,120,488,120);},
- (u,t,f)=>{furnace(1,f("furnace")?1:.82,t,true,0);if(f("furnace"))glow(380,140,170,"255,60,30",.35+.2*Math.sin(t*6));
-  box(575,130,200,170,"#05080f",8,"#33425c");const th=6+u*(f("furnace")?52:36)*(f("o2")?.55:1);
-  box(600,215,150,65,grad(600,0,750,0,["#5b6678","#aeb9ca","#5b6678"]));box(600,215-th*.6,150,th,"rgba(80,220,205,.85)");label("SiO₂ 막 성장 (단면)",675,152);
-  label("O₂ 가스",100,66);label("배기",600,222,540,230);},
- (u,t)=>{const k=1-seg(u,.15,.95);furnace(k,.75*(1-u)+.08,t,false,0);for(let i=0;i<24;i++){const v=(t*.4+rnd(i))%1;line(200+rnd(i+3)*30+v*90,200+rnd(i)*130,214+rnd(i+3)*30+v*90,200+rnd(i)*130,`rgba(150,205,255,${(1-v)*.8})`,2);}label("질소 냉각",140,190);label("보트 하강 "+Math.round((1-k)*100)+"%",610,260,430,262-150*k+80);},
- (u,t,f)=>{ /* 타원계측기 */
-  box(170,290,460,80,metal(290,80),12);const x=400+Math.sin(u*TAU)*50;wafer(x,278,150,{k:.25,fill:grad(x-150,240,x+150,310,f("furnace")?["#7a4fb5","#d68adf","#e0a15a"]:["#2f8f9d","#63d6c6","#2f7f9d"])});
-  [[210,120,1],[590,120,-1]].forEach(([a,b,d])=>{ctx.save();ctx.translate(a,b);ctx.rotate(d*.6);box(-55,-20,110,40,steel(-55,110),8);ctx.restore();});
-  ctx.setLineDash([10,6]);ctx.lineDashOffset=-t*60;line(250,148,400,275,"#ff5b6b",3);line(400,275,550,148,"#ff5b6b",3);ctx.setLineDash([]);glow(400,275,30,"255,90,110",.9);
-  box(300,40,200,70,"#05080f",8,"#33425c");ctx.fillStyle=f("furnace")?"#ff8a5c":"#7ef0b4";ctx.font="bold 22px monospace";ctx.textAlign="center";ctx.fillText((f("furnace")?106.8:99.6+Math.sin(t*2)*.4).toFixed(1)+" nm",400,84);
-  label("광원(편광기)",150,70,205,115);label("검출기",650,70,595,115);},
-],
-3:[
- (u,t,f)=>{ /* 스핀 코터 */
-  box(200,230,400,140,metal(230,140),14);oval(400,240,200,48,"#0d121c","#c9d3df",3);box(385,255,30,80,steel(385,30));box(350,238,100,18,steel(350,100),5);
-  const spin=seg(u,.3,.45),R=30+seg(u,.25,.7)*105;wafer(400,222,140,{k:.27});
-  if(u>.2){oval(400,222,R,R*.27,"rgba(232,120,160,.8)");}
-  const speed=(f("spin")?34:22)*spin;for(let i=0;i<3;i++){const a=t*speed+i*TAU/3;ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(400,222,110-i*22,30-i*6,0,a,a+1.3);ctx.stroke();}
-  if(u>.5)for(let i=0;i<20;i++){const v=(t*1.5+rnd(i))%1,a=rnd(i+4)*TAU,r=140+v*60;oval(400+r*Math.cos(a),222+r*.27*Math.sin(a)+v*v*20,2,2,"rgba(232,120,160,.9)");}
-  const ax=seg(u,0,.12)-seg(u,.3,.45),nx=160+240*ax;line(130,100,nx,100,"#aeb9ca",12);line(nx,100,nx,150,"#aeb9ca",9);box(nx-7,148,14,16,"#dfe7f2",3);
-  if(u>.13&&u<.28)line(nx,166,nx,218,"#e8789f",5);
-  label("PR 노즐",110,80);label("스핀 척",170,310,352,247);label("컵(배액)",640,300,585,255);label(Math.round(spin*(f("spin")?3300:3000))+" rpm",400,395);},
- (u,t,f)=>{ /* 스텝 앤 스캔 노광기 */
-  box(160,20,480,350,"#1a2335",16);box(60,42,120,56,metal(42,56),8);label("ArF 광원",120,30);
-  ctx.fillStyle="rgba(150,110,255,.55)";const dose=f("dose")?.45:.8;line(180,70,400,70,`rgba(150,110,255,${dose})`,12);oval(400,70,20,12,"#c9d3df");
-  const scan=Math.sin(t*5)*22;
-  ctx.globalAlpha=dose*.6;ctx.beginPath();ctx.moveTo(375,76);ctx.lineTo(425,76);ctx.lineTo(455,112);ctx.lineTo(345,112);ctx.fill();ctx.globalAlpha=1;
-  box(300+scan,112,200,14,"#3c4a63",3,"#c9d3df");for(let i=0;i<14;i++)if(rnd(i)>.4)box(315+scan+i*12,115,7,8,"#9fe0ff");
-  box(340,140,120,130,steel(340,120),14);for(let i=0;i<4;i++)oval(400,155+i*32,62-i*3,9,"rgba(130,200,255,.35)","#dfe7f2");
-  const fb=f("focus")?14:0;ctx.globalAlpha=dose*.7;ctx.beginPath();ctx.moveTo(375,270);ctx.lineTo(425,270);ctx.lineTo(405+fb,314);ctx.lineTo(395-fb,314);ctx.fill();ctx.globalAlpha=1;glow(400,314,20+fb,"170,130,255",.95);
-  const n=Math.floor(u*24),col=n%6,row=Math.floor(n/6),sh=f("align")?9:0,off=((row%2?5-col:col)-2.5)*26;
-  box(190,340,420,22,metal(340,22),4);const wx=400-off+sh;box(wx-105,322,210,20,"#38425a",4);wafer(wx,315,105,{k:.24,dies:0});
-  ctx.save();ctx.beginPath();ctx.ellipse(wx,315,97,23,0,0,TAU);ctx.clip();for(let i=0;i<=n;i++){const r=Math.floor(i/6),c=r%2?5-i%6:i%6;box(wx-78+c*26,295+r*10,23,8,"rgba(170,130,255,.75)");}ctx.restore();
-  label("레티클(마스크)",150,135,305+scan,119);label("투영 렌즈",150,210,338,210);label("웨이퍼 스테이지",140,315,wx-100,325);label("샷 "+(n+1)+" / 24",400,395);},
- (u,t,f)=>{ /* 현상기 */
-  box(200,240,400,130,metal(240,130),14);oval(400,250,200,48,"#0d121c","#c9d3df",3);box(385,265,30,75,steel(385,30));wafer(400,232,145,{k:.27,fill:"#b9748f"});
-  ctx.save();ctx.globalAlpha=seg(u,.3,.75);for(let i=-4;i<=4;i++)for(let j=-2;j<=2;j++)if(Math.abs(i)+Math.abs(j)<6){for(let k=0;k<3;k++)box(400+i*28-10+k*8,232+j*12-4,4,9,"#8fe3d6");}ctx.restore();
-  if(u<.3)oval(400,232,30+u*380,(30+u*380)*.27,"rgba(150,210,255,.45)");
-  const nx=260+Math.sin(t*2)*30+seg(u,0,.6)*140;line(150,95,nx,110,"#aeb9ca",12);box(nx-35,110,70,16,f("devtemp")?"#ff9a57":"#dfe7f2",4);
-  if(u<.6)for(let i=0;i<26;i++){const v=(t*2.4+rnd(i))%1;line(nx-30+rnd(i+1)*60,128+v*85,nx-30+rnd(i+1)*60,135+v*85,"rgba(150,210,255,.85)",2);}
-  if(u>.75)for(let i=0;i<14;i++){const a=t*20+i*TAU/14;oval(400+165*Math.cos(a),232+45*Math.sin(a),2,2,"#9fd6ff");}
-  label(u<.6?"현상액 분사":u<.75?"퍼들(정지)":"회전 건조",400,395);label("현상액 노즐",110,75);},
- (u,t,f)=>{ /* 오버레이 계측 */
-  box(130,290,400,80,metal(290,80),12);const mx=Math.floor(u*4),x=330+[-50,40,-20,60][mx]*1;box(x-100,268,200,20,steel(x-100,200),5);wafer(x,255,135,{k:.27,dies:100});
-  box(305,40,60,140,steel(305,60),10);box(317,178,36,30,"#2b3444",6,"#8793a5");ctx.fillStyle="rgba(120,230,255,.28)";ctx.beginPath();ctx.moveTo(322,208);ctx.lineTo(348,208);ctx.lineTo(337,252);ctx.lineTo(333,252);ctx.fill();glow(335,252,16,"120,230,255",.9);
-  box(560,150,215,200,"#05080f",8,"#8793a5");const d=f("align")?22:3+Math.sin(t*3);
-  ctx.strokeStyle="#6fd3ff";ctx.lineWidth=7;ctx.strokeRect(612,200,110,110);ctx.strokeStyle=f("align")?"#ff8a5c":"#7ef0b4";ctx.strokeRect(642+d,230+d*.6,50,50);
-  label("오버레이 마크 (위치 "+(mx+1)+"/4)",667,172);label("오차 "+(f("align")?"11.6":"2.4")+" nm",667,340);label("광학 현미경",180,80,305,100);},
-],
-4:[
- (u,t)=>{chamber(t,{});const k=seg(u,.1,.5)-seg(u,.68,.95);box(214,188,30,62,u<.08||u>.96?"#9aa7bb":"#0b101a");
-  const hx=80+290*k,hy=242-seg(u,.55,.68)*-6;arm(75,300,Math.min(hx,345),236);if(u<.6)wafer(Math.min(hx,345)+40,232,44+28*seg(u,.1,.5),{k:.12});else wafer(385,244,72,{k:.12});
-  label("게이트 밸브",150,170,228,195);label("진공 반송 로봇",90,355);},
- (u,t,f)=>{chamber(t,{pump:true,density:1-u});wafer(385,244,72,{k:.12});const p=f("vac")?28+Math.sin(t*5)*3:760*Math.pow(1-u,4)+20;
-  box(590,170,150,80,"#05080f",8,"#33425c");ctx.fillStyle=f("vac")?"#ff8a5c":"#7ef0b4";ctx.font="bold 24px monospace";ctx.textAlign="center";ctx.fillText(p.toFixed(0)+" mTorr",665,220);label("챔버 압력",665,188);},
- (u,t,f)=>{chamber(t,{pump:true,density:.2,rf:true,plasma:seg(u,.25,.5)*(f("rf")?.45+.35*Math.abs(Math.sin(t*13)):1)});wafer(385,244,72,{k:.12});
-  line(150,110,242,110,"#5f6e88",9);ctx.setLineDash([8,8]);ctx.lineDashOffset=-t*50;line(150,110,242,110,"#6fd3ff",3);ctx.setLineDash([]);
-  for(let i=0;i<20;i++){const v=(t*.8+rnd(i))%1;oval(245+v*(60+rnd(i)*180),110+v*rnd(i+2)*80,2,2,"#6fd3ff");}label("식각 가스",120,95);},
- (u,t,f)=>{chamber(t,{pump:true,density:.2,rf:true,plasma:f("rf")?.55:1});wafer(385,244,72,{k:.12});
-  const speed=(f("rf")?18:45)*(f("etchgas")?.5:1);for(let i=0;i<34;i++){const v=(t*speed/30+rnd(i))%1,x=318+rnd(i+11)*134;line(x,190+v*50,x,198+v*50,"#ffd27a",2);oval(x,200+v*50,2,2,"#fff");}
-  box(575,110,200,210,"#05080f",8,"#8793a5");const d=cl(u*(f("rf")||f("etchgas")?.65:1.05))*60+(f("etchtime")?u*22:0);
-  box(595,250,160,55,"#8c98a9");box(595,190,160,60,"#2ec4b6");[595,655,715].forEach(x=>box(x,170,40,20,"#e8a6b8"));[635,695].forEach(x=>box(x,190,20,d,"#05080f"));
-  label("단면 (전자현미경 모식)",675,135);label("이온 충돌",150,190,320,205);},
- (u,t,f)=>{ /* 종료점 검출 → 배출 */
-  chamber(t,{pump:true,density:.15,plasma:1-seg(u,.35,.55)});const out=seg(u,.6,.95);box(214,188,30,62,out>0?"#0b101a":"#9aa7bb");
-  if(out>0){const x=385-280*out;arm(75,300,x-40,236);wafer(x,232,72-20*out,{k:.12});}else wafer(385,244,72,{k:.12});
-  line(528,150,600,150,"#aeb9ca",10);ctx.setLineDash([4,6]);line(528,150,440,200,"rgba(120,230,255,.8)",2);ctx.setLineDash([]);
-  box(575,170,200,130,"#05080f",8,"#33425c");ctx.strokeStyle="#7ef0b4";ctx.lineWidth=2;ctx.beginPath();const late=f("etchtime")?.12:0;
-  for(let i=0;i<=170*cl(u/.55);i+=2){const q=i/170,y=215+seg(q,.6+late,.78+late)*60+Math.sin(i*.7)*2;i?ctx.lineTo(590+i,y):ctx.moveTo(590+i,y);}ctx.stroke();
-  label("발광 신호(EPD)",675,192);if(u>.45)label("종료점 검출 · RF OFF",675,325);label("광 센서",665,140,600,150);},
-],
-};
-
-function drawSim(now){
-  requestAnimationFrame(drawSim);
-  const dt=Math.min(.05,(now-(lastNow||now))/1000);lastNow=now;
-  if(running)simT+=dt*(speedMs<1000?2:1);
-  const fault=key=>active.signals.some(s=>s.key===key&&(s.fault||s.wasBreach));
-  document.querySelectorAll("#pipeline canvas").forEach((c,i)=>{
-    ctx=c.getContext("2d");ctx.setTransform(.5,0,0,.5,0,0);
-    ctx.save();room();SIM_SCENES[active.id][i]((simT%6)/6,simT,fault);ctx.restore();
-  });
-  if(zoomed!==null){
-    const i=zoomed, name=active.stations[i], here=active.signals.filter(s=>s.station===name);
-    ctx=document.querySelector("#zoomBox canvas").getContext("2d");ctx.setTransform(2,0,0,2,0,0);
-    showLabels=true;ctx.save();room();SIM_SCENES[active.id][i]((simT%6)/6,simT,fault);hud(here,simT);ctx.restore();showLabels=false;
-    const bad=here.filter(s=>s.fault||s.wasBreach).map(s=>s.label);
-    document.getElementById("zoomBad").textContent=bad.length?bad.join(", ")+" 이상":"";
-  }
-}
-const SIM_TEXT={
+const STATION_TEXT={
  1:["단결정 성장로: 녹인 실리콘에서 시드를 돌리며 끌어올립니다.","다중 와이어 쏘: 빠르게 도는 와이어 사이로 잉곳을 내려 자릅니다.","CMP 연마기: 돌아가는 패드에 웨이퍼를 눌러 갈아냅니다.","세정 벤치: 로봇이 카세트를 약액조·헹굼조·건조조로 옮깁니다.","표면 검사기: 레이저로 훑어 결함 위치를 지도에 찍습니다."],
  2:["로봇이 웨이퍼를 보트에 싣고 확산로로 올립니다.","히터가 정해진 속도로 온도를 올립니다.","산소를 흘려 고온에서 산화막을 키웁니다.","질소를 흘리며 보트를 천천히 내립니다.","타원계측기: 비스듬히 쏜 빛의 반사로 막 두께를 잽니다."],
  3:["스핀 코터: 감광액을 떨어뜨리고 고속 회전해 얇게 폅니다.","노광기: 레티클과 스테이지가 움직이며 칸(샷)마다 무늬를 찍습니다.","현상기: 현상액을 뿌려 무늬를 드러내고 회전 건조합니다.","오버레이 계측기: 위아래 층 마크가 얼마나 어긋났는지 잽니다."],
@@ -854,21 +617,8 @@ document.getElementById("btnReset").addEventListener("click", ()=>{
   render();
 });
 
-const zoomBox=document.getElementById("zoomBox");
-document.getElementById("pipeline").addEventListener("click",e=>{
-  const b=e.target.closest(".zoom"); if(!b)return;
-  zoomed=+b.dataset.i;
-  document.getElementById("zoomTitle").textContent=`공정 ${active.id}. ${active.name} · ${zoomed+1}. ${active.stations[zoomed]}`;
-  document.getElementById("zoomDesc").textContent=SIM_TEXT[active.id][zoomed];
-  zoomBox.showModal();
-});
-document.getElementById("zoomClose").addEventListener("click",()=>zoomBox.close());
-zoomBox.addEventListener("click",e=>{ if(e.target===zoomBox) zoomBox.close(); });
-zoomBox.addEventListener("close",()=>{ zoomed=null; });
-
 startLoop();
 render();
-requestAnimationFrame(drawSim);
 </script>
 </body>
 </html>

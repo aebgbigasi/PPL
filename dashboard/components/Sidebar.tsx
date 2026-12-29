@@ -25,7 +25,7 @@ export default function Sidebar({ lines }: { lines: Pick<Line, "id" | "name">[] 
         </Link>
         {/* public/fab.html: 모의 데이터로 움직이는 정적 페이지 */}
         <a href="/fab.html" className={item("/fab.html", false)}>
-          설비 시뮬레이션
+          공정 모니터링
         </a>
       </nav>
 
