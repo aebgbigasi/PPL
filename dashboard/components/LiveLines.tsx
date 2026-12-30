@@ -21,15 +21,18 @@ export default function LiveLines({ initialLines }: { initialLines: Line[] }) {
     return () => clearInterval(timer);
   }, []);
 
-  const avgYield = lines.reduce((sum, l) => sum + l.yield, 0) / lines.length;
+  const avgYield = lines.length > 0 ? lines.reduce((sum, l) => sum + l.yield, 0) / lines.length : null;
   const alarms = lines.filter((l) => l.temp > TEMP_LIMIT).length;
 
   return (
     <>
-      <section className="grid grid-cols-3 gap-4">
-        <KpiCard title="평균 수율" value={`${avgYield.toFixed(1)}%`} />
-        <KpiCard title="가동 라인" value={`${lines.length} / 4`} />
-        <KpiCard title="온도 알람" value={`${alarms}건`} warn={alarms > 0} />
+      <section aria-label="라인 요약">
+        <p className="mb-2 text-sm text-muted">라인 수율·온도는 DB 초기값을 바탕으로 모의 갱신합니다.</p>
+        <div className="grid grid-cols-3 gap-4">
+          <KpiCard title="평균 수율" value={avgYield === null ? "미측정" : `${avgYield.toFixed(1)}%`} />
+          <KpiCard title="등록 라인" value={`${lines.length}개`} />
+          <KpiCard title="온도 알람" value={lines.length === 0 ? "미측정" : `${alarms}건`} warn={alarms > 0} />
+        </div>
       </section>
 
       <section>

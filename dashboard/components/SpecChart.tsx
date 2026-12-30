@@ -16,6 +16,17 @@ type SpecChartProps = {
 // 측정값을 정상 범위(옅은 띠)와 함께 그린다. 범위를 벗어난 점은 주황색
 export default function SpecChart({ title, tag, unit, cycle, range, min, max, points }: SpecChartProps) {
   const [hover, setHover] = useState<number | null>(null);
+  const last = points.at(-1);
+  if (!last) {
+    return (
+      <article className="min-w-0 rounded-lg border border-line bg-background px-4 py-4">
+        <span className="block text-xs text-muted">{tag}</span>
+        <h5 className="mt-1.5 font-bold">{title}</h5>
+        <p className="mt-3 text-sm text-muted">미측정 · DB에 기록된 측정값이 없습니다.</p>
+        <p className="mt-2 text-sm text-muted">정상 범위 {range} · {cycle}</p>
+      </article>
+    );
+  }
 
   const values = points.map((p) => p.value);
   const top = Math.max(...values, max ?? -Infinity);
@@ -28,7 +39,7 @@ export default function SpecChart({ title, tag, unit, cycle, range, min, max, po
   const y = (value: number) => 100 - ((value - low) / (high - low)) * 100;
   const out = (value: number) => (min !== null && value < min) || (max !== null && value > max);
 
-  const last = points[points.length - 1];
+  const hoveredPoint = hover === null ? undefined : points[hover];
   const firstOut = points.find((p) => out(p.value));
   const bandTop = max === null ? 0 : y(max);
   const bandBottom = min === null ? 100 : y(min);
@@ -70,13 +81,13 @@ export default function SpecChart({ title, tag, unit, cycle, range, min, max, po
             style={{ left: `${x(i)}%`, top: `${y(p.value)}%` }}
           />
         ))}
-        {hover !== null && (
+        {hover !== null && hoveredPoint && (
           <p
             className="pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-md border border-line bg-panel px-2 py-1 text-xs tabular-nums"
             style={x(hover) > 50 ? { right: `${103 - x(hover)}%` } : { left: `${x(hover) + 3}%` }}
           >
-            {points[hover].label} · <b>{points[hover].value}{unit}</b>
-            {out(points[hover].value) && <span className="text-warn"> · 기준 벗어남</span>}
+            {hoveredPoint.label} · <b>{hoveredPoint.value}{unit}</b>
+            {out(hoveredPoint.value) && <span className="text-warn"> · 기준 벗어남</span>}
           </p>
         )}
       </div>

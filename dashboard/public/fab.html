@@ -31,14 +31,14 @@
   .tools button+button{border-left:1px solid var(--edge)}
   .tools button:hover{background:var(--raise)}
 
-  .procs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-  .proc{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:14px;text-align:left;padding:16px;border-radius:10px;background:var(--panel)}
+  .procs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+  .proc{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:10px;text-align:left;padding:14px;border-radius:10px;background:var(--panel)}
   .proc:hover{background:var(--raise)}
   .proc[aria-pressed=true]{background:linear-gradient(120deg,#1f7fe0,#7a4df0);box-shadow:0 14px 34px -12px rgba(98,84,240,.75)}
   .proc.bad{background:linear-gradient(120deg,#5a1f4a,#3a2150)}
   .proc.bad[aria-pressed=true]{background:linear-gradient(120deg,#e23a5e,#9b3fd0);box-shadow:0 14px 34px -12px rgba(226,58,94,.75)}
-  .proc b{display:block;font-size:17px;font-weight:700}
-  .proc small{display:block;font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .proc b{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .proc small{display:block;font-size:12px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ring{display:block;width:100%}
   .ring circle{fill:none;stroke-width:7;stroke:rgba(255,255,255,.16)}
   .ring .on{stroke:#fff;stroke-linecap:round;transform:rotate(-90deg);transform-origin:center;transition:stroke-dasharray .8s}
@@ -117,6 +117,7 @@
   .alarms .none{border:0;background:none;padding:0;color:var(--soft)}
   footer{color:var(--soft);font-size:13px}
 
+  @media (max-width:1360px){.procs{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media (max-width:1180px){.mid,.low{grid-template-columns:minmax(0,1fr)}.gauges{grid-template-columns:repeat(4,1fr)}.sigs{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}}
   @media (max-width:820px){.procs{grid-template-columns:1fr 1fr;gap:10px}.proc{grid-template-columns:46px minmax(0,1fr);padding:12px;gap:10px}.gauges{grid-template-columns:1fr 1fr}}
   @media (max-width:520px){.sigs{grid-template-columns:1fr}.step b{font-size:12.5px}.step small{font-size:11.5px}.plot{min-height:230px}.tools{margin-left:0}}
@@ -138,7 +139,7 @@
     <section class="panel"><div class="phead"><h2>검사 결과</h2></div><div class="scroll"><table id="lots"></table></div></section>
     <section class="panel"><div class="phead"><h2>알람</h2><p id="alarmCount"></p></div><ol class="alarms" id="alarms"></ol></section>
   </div>
-  <footer>반도체 부트캠프 팀프로젝트. 측정값과 정상 범위는 실습용 예시값입니다.</footer>
+  <footer>반도체 부트캠프 팀프로젝트. 브라우저에서 생성한 시뮬레이션 값과 실습용 정상 범위입니다.</footer>
 </div>
 <script>
 "use strict";
@@ -210,6 +211,22 @@ function buildProcesses(){
         makeSignal({"key":"etchtime","label":"식각 시간","unit":"초","station":"종료","normal":[58,62],"simMin":50,"simMax":72,"base":60,"noise":0.4,"faultDir":1,"faultStep":0.6,"cycle":"웨이퍼 단위 (1장마다)","owner":"식각 공정 엔지니어","result":"recess","action":"종료 시점 설정을 확인하고 다음 웨이퍼 보류"}),
       ],
       results:[{"key":"residue","label":"남은 막","unit":"nm","normal":[0,2],"base":0.8,"noise":0.6},{"key":"recess","label":"아래층 파임","unit":"nm","normal":[0,3],"base":1.2,"noise":0.8},{"key":"angle","label":"옆면 각도","unit":"°","normal":[87,90],"base":88.5,"noise":0.8}],
+    }),
+    Object.assign({"id":5,"name":"증착·이온주입","defect":"두께 불균일·빈틈·이온주입 불량","stations":["증착","이온주입","열처리","검사"],"ticksPerLot":22,"lotPrefix":"D","study":{"work":"PVD·CVD·ALD로 웨이퍼 위에 얇은 막을 쌓고(증착), 불순물 이온(인·비소·붕소)을 쏘아 넣은 뒤 열처리(RTP)로 원자 배열을 회복해 n형·p형 전기 성질을 만든다.","defect":"두께 불균일·이온주입 불량: 막 두께가 고르지 않거나 이온 양·깊이가 목표와 다름.","link":"증착 가스 유량과 막 두께 편차를 함께 확인한다. 이온주입은 주입량 오차를 먼저 보고, 검사에서 주입 깊이 오차를 별도로 확인한다.","source":"12-29 강의 슬라이드 5.1~5.6 (증착·이온주입)"}}, {
+      signals:[
+        makeSignal({"key":"gasflow","label":"증착 가스 유량","unit":"sccm","station":"증착","normal":[95,105],"simMin":80,"simMax":120,"base":100,"noise":1.0,"faultDir":1,"faultStep":1.5,"cycle":"시간 단위 (1분마다)","owner":"증착 공정 엔지니어","result":"film_dev","action":"CVD/ALD 가스 유량계 점검"}),
+        makeSignal({"key":"ion_dose","label":"이온 주입량 오차","unit":"%","station":"이온주입","normal":[-5,5],"simMin":-12,"simMax":12,"base":0,"noise":0.6,"faultDir":1,"faultStep":0.9,"cycle":"웨이퍼 단위 (1장마다)","owner":"이온주입 공정 엔지니어","result":"dose_err","action":"이온 주입기 빔 전류·레시피 점검"}),
+        makeSignal({"key":"rtp_temp","label":"열처리 온도","unit":"℃","station":"열처리","normal":[930,970],"simMin":890,"simMax":1010,"base":950,"noise":3.0,"faultDir":1,"faultStep":5.0,"cycle":"배치 단위 (넣을 때마다)","owner":"이온주입 공정 엔지니어","result":"dose_err","action":"RTP 열처리 장비 온도 교정"}),
+      ],
+      results:[{"key":"film_dev","label":"막 두께 편차","unit":"nm","normal":[0,5],"base":1.8,"noise":0.8},{"key":"void_cnt","label":"빈틈(Void)","unit":"개","normal":[0,2],"base":0.4,"noise":0.5},{"key":"dose_err","label":"주입 깊이 오차","unit":"%","normal":[0,5],"base":1.5,"noise":0.9}],
+    }),
+    Object.assign({"id":6,"name":"금속 배선","defect":"끊김(Open)·붙음(Short)·빈틈(Void)","stations":["홈 파기","배리어","도금","연마(CMP)","검사"],"ticksPerLot":24,"lotPrefix":"M","study":{"work":"절연막에 길 모양의 홈을 파고 배리어 막과 구리 씨앗층을 입힌 뒤, 도금(ECP)으로 구리를 채우고 넘친 부분을 평평하게 갈아 내(CMP) 트랜지스터를 연결한다(다마신 공정).","defect":"끊김(Open)·붙음(Short)·빈틈(Void): 배선이 끊기거나 붙거나 속이 빔.","link":"CMP 연마 압력이나 ECP 도금 전류가 기준을 벗어나면 배선 저항과 누설 전류가 기준을 넘는다.","source":"12-29 강의 슬라이드 6.1~6.5 (금속 배선)"}}, {
+      signals:[
+        makeSignal({"key":"seed","label":"배리어·씨앗층 두께","unit":"nm","station":"배리어","normal":[12,18],"simMin":7,"simMax":23,"base":15,"noise":0.4,"faultDir":-1,"faultStep":0.7,"cycle":"웨이퍼 단위 (1장마다)","owner":"PVD 설비 담당자","result":"res","action":"스퍼터 타깃 및 씨앗층 레시피 점검"}),
+        makeSignal({"key":"ecp_curr","label":"도금 전류 밀도","unit":"mA/cm²","station":"도금","normal":[18,22],"simMin":12,"simMax":28,"base":20,"noise":0.3,"faultDir":-1,"faultStep":0.5,"cycle":"시간 단위 (1분마다)","owner":"도금 공정 엔지니어","result":"void_cnt","action":"ECP 도금액 농도·전류 점검"}),
+        makeSignal({"key":"cmp_press","label":"CMP 연마 압력","unit":"psi","station":"연마(CMP)","normal":[2.8,3.2],"simMin":2.2,"simMax":3.8,"base":3.0,"noise":0.04,"faultDir":1,"faultStep":0.06,"cycle":"시간 단위 (1분마다)","owner":"CMP 설비 담당자","result":"res","action":"연마 장비 압력·패드 마모 점검"}),
+      ],
+      results:[{"key":"res","label":"배선 저항","unit":"Ω","normal":[0.8,1.5],"base":1.15,"noise":0.08},{"key":"leak","label":"누설 전류","unit":"nA","normal":[0,5],"base":1.2,"noise":0.8},{"key":"void_cnt","label":"빈틈(Void)","unit":"개","normal":[0,1],"base":0.2,"noise":0.4}],
     }),
   ];
 }

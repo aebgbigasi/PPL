@@ -21,7 +21,7 @@ export default function Sidebar({ lines }: { lines: Pick<Line, "id" | "name">[] 
           전체 현황
         </Link>
         <Link href="/dashboard#inspection" className={item("/dashboard#inspection", false)} onClick={() => selectLine(null)}>
-          공정 1~4 검사
+          공정 1~6 검사
         </Link>
         {/* public/fab.html: 모의 데이터로 움직이는 정적 페이지 */}
         <a href="/fab.html" className={item("/fab.html", false)}>
